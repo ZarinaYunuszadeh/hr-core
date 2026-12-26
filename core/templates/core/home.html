@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
 <h1>{% t "Начальная страница" %}</h1><p class="sub">{% t "Сегодня" %} {{ today|date:"d.m.Y" }} {% t "· расчётный период:" %} {{ today|date:"F Y" }}</p>
-<div class="ac">{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'hire' %}">{% t "Приём на работу" %}</a>{% endif %}<a class="btn" href="{% url 'staff' %}">{% t "Штатное расписание" %}</a><a class="btn" href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a></div>
+
 <div class="grid g4">
 <a class="kpi hl" href="{% url 'employees' %}"><span>{% t "Всего сотрудников" %}</span><b>{{ total }}</b><em>{% t "штат:" %} {{ units }} {% t "ед." %}</em></a>
 <a class="kpi" href="{% url 'staff' %}"><span>{% t "Открытые вакансии" %}</span><b>{{ vacant }}</b><em>{% t "вакантные единицы" %}</em></a>

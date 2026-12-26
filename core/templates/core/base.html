@@ -94,10 +94,12 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 {% with hr='employees employee employee_edit hire move dismiss staff position position_edit structure unit_add unit_edit unit_delete documents document' %}
 <a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><i aria-hidden="true">☰</i>{% t "Кадры" %}</a>
 {% if n in hr %}<div class="subs">
-<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}cur{% endif %}">{% t "Сотрудники" %}</a>
+<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit move dismiss' %}cur{% endif %}">{% t "Сотрудники" %}</a>
+{% if request.user.can_edit_hr %}<a href="{% url 'hire' %}" class="{% if n == 'hire' %}cur{% endif %}">{% t "Приём на работу" %}</a>{% endif %}
 <a href="{% url 'documents' %}" class="{% if n in 'documents document' %}cur{% endif %}">{% t "Кадровые документы" %}</a>
 <a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">{% t "Штатное расписание" %}</a>
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
+<a href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a>
 </div>{% endif %}{% endwith %}
 <a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
 {% if k == 'recruiting' %}<div class="subs"><a href="#" class="cur">{% t "Вакансии и кандидаты" %}</a></div>{% endif %}
