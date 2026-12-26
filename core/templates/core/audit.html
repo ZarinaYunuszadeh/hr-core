@@ -1,0 +1,5 @@
+{% extends "core/base.html" %}{% load i18n %}{% block body %}
+<div class="top"><h2>{% trans "O‘zgarishlar jurnali" %}</h2></div>
+<div class="tw"><table><thead><tr><th>{% trans "Vaqt" %}</th><th>{% trans "Foydalanuvchi" %}</th><th>{% trans "Obyekt" %}</th><th>{% trans "Tafsilot" %}</th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.at|date:"d.m.Y H:i" }}</td><td>{{ a.user.get_full_name|default:a.user.username }}</td><td>{{ a.target }}</td><td>{{ a.details }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

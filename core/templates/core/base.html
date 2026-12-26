@@ -1,0 +1,36 @@
+{% load i18n %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}HR{% endblock %}</title>
+<style>
+:root{--brand:{{ request.user.company.brand_color|default:"#1F3A5F" }};--ink:#1E2430;--mut:#667085;--ln:#E4E7EC;--bg:#F7F8FA}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--brand)}.app{display:flex;min-height:100vh;flex-wrap:wrap}
+.sb{flex:0 0 230px;background:#fff;border-right:1px solid var(--ln);padding:16px 10px}
+.sb h1{font-size:15px;margin:0 8px 2px}.sb p{margin:0 8px 14px;font-size:12px;color:var(--mut)}
+.sb a{display:block;padding:9px 10px;border-radius:8px;color:#344054;text-decoration:none;min-height:38px}.sb a:hover{background:#F2F4F7}.sb a.on{background:color-mix(in srgb,var(--brand) 10%,#fff);color:var(--brand);font-weight:600}
+main{flex:1 1 600px;min-width:0;padding:22px 24px 48px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}.top h2{margin:0;font-size:22px}.top .ac{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:8px;border:1px solid #D0D5DD;background:#fff;color:var(--ink);font:600 13px system-ui;text-decoration:none;cursor:pointer}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.btn.d{color:#B42318}
+.in,select,input[type=text],input[type=password],input[type=date],input[type=search]{min-height:38px;padding:0 10px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;font:inherit;max-width:100%}
+.card{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:16px}.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px}
+.kpi span{color:var(--mut);font-size:12px;display:block}.kpi b{font-size:26px}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--ln);border-radius:12px}table{width:100%;border-collapse:collapse}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #F2F4F7}th{background:#F9FAFB;font-size:12px;color:var(--mut);white-space:nowrap}.r{text-align:right}
+.st{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}.active{background:#E3F3EA;color:#17603C}.probation{background:#FBEFD5;color:#7A4F00}.dismissed{background:#EEF0F3;color:#475467}.vac{background:#FBEFD5;color:#7A4F00}
+.fb{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.msg{background:#E3F3EA;color:#17603C;padding:10px 14px;border-radius:8px;margin-bottom:12px}.err,.errorlist{color:#B42318;list-style:none;padding:0;margin:4px 0}
+form.f p{margin:0 0 12px}form.f label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}form.f input,form.f select{width:100%;max-width:460px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--ln)}.kv span{color:var(--mut)}.mut{color:var(--mut);font-size:12px}
+</style></head><body>
+{% if request.user.is_authenticated %}<div class="app"><nav class="sb" aria-label="{% trans 'Asosiy menyu' %}">
+<h1>{{ request.user.company.name|default:"HR" }}</h1><p>{{ request.user.get_full_name|default:request.user.username }} · {{ request.user.get_role_display }}</p>
+{% with n=request.resolver_match.url_name %}
+<a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}">{% trans "Bosh sahifa" %}</a>
+<a href="{% url 'employees' %}" class="{% if n == 'employees' or n == 'employee' or n == 'hire' or n == 'move' or n == 'dismiss' %}on{% endif %}">{% trans "Xodimlar" %}</a>
+<a href="{% url 'staff' %}" class="{% if n == 'staff' %}on{% endif %}">{% trans "Shtat jadvali" %}</a>
+<a href="{% url 'documents' %}" class="{% if n == 'documents' %}on{% endif %}">{% trans "Kadr hujjatlari" %}</a>
+{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n == 'audit' %}on{% endif %}">{% trans "O‘zgarishlar jurnali" %}</a>{% endif %}
+{% endwith %}
+<form method="post" action="{% url 'logout' %}" style="margin:14px 8px 0">{% csrf_token %}<button class="btn">{% trans "Chiqish" %}</button></form>
+</nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
+{% else %}{% block anon %}{% endblock %}{% endif %}
+</body></html>

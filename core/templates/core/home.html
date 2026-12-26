@@ -1,0 +1,7 @@
+{% extends "core/base.html" %}{% load i18n %}{% block body %}
+<div class="top"><h2>{% trans "Bosh sahifa" %}</h2>{% if request.user.can_edit_hr %}<div class="ac"><a class="btn p" href="{% url 'hire' %}">{% trans "Xodim qabul qilish" %}</a></div>{% endif %}</div>
+<div class="grid"><div class="card kpi"><span>{% trans "Xodimlar" %}</span><b>{{ total }}</b></div><div class="card kpi"><span>{% trans "Sinov muddatida" %}</span><b>{{ probation }}</b></div><div class="card kpi"><span>{% trans "Shtat birliklari" %}</span><b>{{ units }}</b></div><div class="card kpi"><span>{% trans "Vakant" %}</span><b>{{ vacant }}</b></div></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+<div class="card"><h3 style="margin-top:0">{% trans "Vakant shtat birliklari" %}</h3>{% for u in vacancies %}<div class="kv"><span>{{ u.branch }} · {{ u.position }}</span><b>{{ u.vacant }}</b></div>{% empty %}<p class="mut">{% trans "Vakant birlik yo‘q." %}</p>{% endfor %}</div>
+<div class="card"><h3 style="margin-top:0">{% trans "Oxirgi kadr hujjatlari" %}</h3>{% for d in docs %}<div class="kv"><span>{{ d.date|date:"d.m.Y" }} · {{ d.get_kind_display }}</span><b>{{ d.employee.full_name }}</b></div>{% empty %}<p class="mut">{% trans "Hali hujjat yo‘q." %}</p>{% endfor %}</div></div>
+{% endblock %}

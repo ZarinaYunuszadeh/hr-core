@@ -1,0 +1,4 @@
+{% extends "core/base.html" %}{% load i18n %}{% block body %}
+<div class="top"><h2>{{ title }}</h2></div>
+<div class="card" style="max-width:560px"><form method="post" class="f">{% csrf_token %}{{ form.as_p }}<button class="btn p">{{ ok }}</button> <a class="btn" href="{% url 'employees' %}">{% trans "Bekor qilish" %}</a></form></div>
+{% endblock %}

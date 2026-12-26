@@ -1,0 +1,2 @@
+{% extends "core/base.html" %}{% load i18n %}{% block anon %}<main style="max-width:380px;margin:10vh auto"><div class="card"><h2 style="margin-top:0">{% trans "Kirish" %}</h2>
+<form method="post" class="f">{% csrf_token %}{{ form.as_p }}<button class="btn p">{% trans "Kirish" %}</button></form></div></main>{% endblock %}

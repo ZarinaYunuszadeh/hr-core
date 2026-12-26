@@ -1,0 +1,10 @@
+{% extends "core/base.html" %}{% load i18n %}{% block body %}
+<div class="top"><h2>{% trans "Xodimlar" %}</h2>{% if request.user.can_edit_hr %}<div class="ac"><a class="btn p" href="{% url 'hire' %}">{% trans "Xodim qabul qilish" %}</a></div>{% endif %}</div>
+<form class="fb" method="get"><input type="search" name="q" value="{{ q }}" placeholder="{% trans 'F.I.Sh., lavozim yoki tabel raqami' %}" aria-label="{% trans 'Qidiruv' %}" style="flex:1 1 240px">
+<select name="branch" aria-label="{% trans 'Filial' %}"><option value="">{% trans "Hamma filiallar" %}</option>{% for b in branches %}<option value="{{ b.id }}"{% if branch == b.id|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+<select name="status" aria-label="{% trans 'Holat' %}"><option value="">{% trans "Faol xodimlar" %}</option>{% for k, v in statuses %}<option value="{{ k }}"{% if status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+<button class="btn">{% trans "Ko‘rsatish" %}</button></form>
+<div class="tw"><table><thead><tr><th>{% trans "Xodim" %}</th><th>{% trans "Tabel №" %}</th><th>{% trans "Lavozim" %}</th><th>{% trans "Filial" %}</th><th>{% trans "Bo‘lim" %}</th><th>{% trans "Ishga kirgan" %}</th><th>{% trans "Holat" %}</th></tr></thead><tbody>
+{% for e in rows %}<tr><td><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></td><td>{{ e.personnel_no }}</td><td>{{ e.unit.position|default:"—" }}</td><td>{{ e.unit.branch|default:"—" }}</td><td>{{ e.unit.department|default:"—" }}</td><td>{{ e.hired_on|date:"d.m.Y" }}</td><td><span class="st {{ e.status }}">{{ e.get_status_display }}</span></td></tr>
+{% empty %}<tr><td colspan="7" class="mut" style="padding:24px;text-align:center">{% trans "Bu shartlarga mos xodim topilmadi." %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
