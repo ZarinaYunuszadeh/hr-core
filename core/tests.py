@@ -405,13 +405,13 @@ class OrgAndSetup(TestCase):
 
     def test_add_subordinate_and_edit_units(self):
         r = self.client.get(reverse("unit_add") + f"?parent={self.ua.pk}")
-        self.assertIn('value="Sotuvchi"', r.content.decode())
-        r = self.client.post(reverse("unit_add"), {"position": "Stajyor", "branch": "filial 1", "department": "Savdo", "units": 3, "reports_to": "Sotuvchi"})
+        self.assertIn('<option value="Sotuvchi" selected>', r.content.decode())
+        r = self.client.post(reverse("unit_add"), {"position": "__new__", "position_new": "Stajyor", "branch": "Filial 1", "department": "Savdo", "units": 3, "reports_to": "Sotuvchi"})
         self.assertRedirects(r, reverse("structure"))
         unit = StaffUnit.objects.get(company=self.a, position__name="Stajyor")
         self.assertEqual((unit.branch, unit.units, unit.reports_to), (self.ua.branch, 3, self.ua.position))
         self.assertEqual(Branch.objects.filter(company=self.a).count(), 2)
-        self.assertEqual(self.client.post(reverse("unit_add"), {"position": "stajyor", "branch": "Filial 1", "department": "Savdo", "units": 1}).status_code, 200)
+        self.assertEqual(self.client.post(reverse("unit_add"), {"position": "__new__", "position_new": "stajyor", "branch": "Filial 1", "department": "Savdo", "units": 1}).status_code, 200)
         e1, e2 = hire(self.a, unit, self.hra, name="B1"), hire(self.a, unit, self.hra, name="B2")
         base = {"position": "Stajyor", "branch": "Filial 1", "department": "Savdo"}
         r = self.client.post(reverse("unit_edit", args=[unit.pk]), {**base, "units": 1, "reports_to": "Sotuvchi"})
@@ -466,7 +466,7 @@ class OrgAndSetup(TestCase):
 
     def test_many_equal_subordinates_go_in_two_columns(self):
         for i in range(4):
-            self.client.post(reverse("unit_add"), {"position": f"Mutaxassis {i}", "branch": "Filial 1", "department": "Savdo", "units": 1, "reports_to": "Sotuvchi"})
+            self.client.post(reverse("unit_add"), {"position": "__new__", "position_new": f"Mutaxassis {i}", "branch": "Filial 1", "department": "Savdo", "units": 1, "reports_to": "Sotuvchi"})
         html = self.client.get(reverse("structure")).content.decode()
         self.assertIn('<ul class="c">', html)
 
@@ -482,3 +482,15 @@ class OrgAndSetup(TestCase):
     def test_setup_names_branches_itself(self):
         self.client.post(reverse("setup"), {"company": "X", "kind": "horeca", "n_branches": 3, "names": "Markaz", "per_branch": 12})
         self.assertEqual(sorted(Branch.objects.filter(company=self.a).values_list("name", flat=True)), ["Markaz", "Главный офис", "Филиал 1", "Филиал 2"])
+
+    def test_add_form_offers_ready_lists_and_rejects_typos(self):
+        html = self.client.get(reverse("unit_add")).content.decode()
+        for part in ("Готовые названия", "Руководитель маркетинга", "Создать новую должность", "Уже есть в компании", "первый руководитель"):
+            self.assertIn(part, html)
+        ok = {"position": "SMM-специалист", "branch": "Filial 1", "department": "Маркетинг", "units": 1, "reports_to": "Sotuvchi"}
+        for bad in ({"position": "Sotuvchii"}, {"reports_to": "Yo'q lavozim"}, {"branch": "Filial 9"}, {"position": "__new__", "position_new": " "}):
+            self.assertEqual(self.client.post(reverse("unit_add"), {**ok, **bad}).status_code, 200)
+        self.assertEqual(StaffUnit.objects.filter(company=self.a).count(), 2)
+        self.assertRedirects(self.client.post(reverse("unit_add"), {**ok, "branch": "__new__", "branch_new": "Yangi filial"}), reverse("structure"))
+        u = StaffUnit.objects.get(company=self.a, position__name="SMM-специалист")
+        self.assertEqual((u.branch.name, u.department.name), ("Yangi filial", "Маркетинг"))

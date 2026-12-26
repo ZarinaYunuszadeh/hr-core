@@ -276,11 +276,6 @@ def _named(model, company, name):
     return obj or model.objects.create(company=company, name=name)
 
 
-def _unit_form_ctx(company):
-    return {"lists": {"position": Position.objects.filter(company=company).values_list("name", flat=True), "reports_to": Position.objects.filter(company=company).values_list("name", flat=True),
-                      "branch": Branch.objects.filter(company=company).values_list("name", flat=True), "department": Department.objects.filter(company=company).values_list("name", flat=True)}}
-
-
 @login_required
 @transaction.atomic
 def unit_add(request):
@@ -291,7 +286,7 @@ def unit_add(request):
     par = scope.units_for(u).filter(pk=request.GET.get("parent") or 0).first() if (request.GET.get("parent") or "").isdigit() else None
     if par:
         initial = {"reports_to": par.position.name, "branch": par.branch.name, "department": par.department.name}
-    form = UnitForm(request.POST or None, initial=initial)
+    form = UnitForm(request.POST or None, initial=initial, company=company)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         pos, br, dep = _named(Position, company, d["position"]), _named(Branch, company, d["branch"]), _named(Department, company, d["department"])
@@ -303,7 +298,7 @@ def unit_add(request):
             AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Добавлена должность, единиц: %(n)s") % {"n": unit.units})
             messages.success(request, _("Должность добавлена"))
             return redirect("structure")
-    return render(request, "core/form.html", {"form": form, "title": _("Новая должность в структуре"), "sub": _("Подчиняется: %(p)s") % {"p": par.position} if par else "", "ok": _("Записать и закрыть"), "back_url": reverse("structure"), **_unit_form_ctx(company)})
+    return render(request, "core/form.html", {"form": form, "title": _("Новая должность в структуре"), "sub": _("Подчиняется: %(p)s") % {"p": par.position} if par else "", "ok": _("Записать и закрыть"), "back_url": reverse("structure")})
 
 
 @login_required
@@ -313,9 +308,7 @@ def unit_edit(request, pk):
     scope.require_hr(u)
     unit = get_object_or_404(scope.units_for(u), pk=pk)
     company = unit.company
-    form = UnitForm(request.POST or None, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "reports_to": unit.reports_to.name if unit.reports_to else ""})
-    for k in ("position", "branch", "department"):
-        form.fields[k].help_text = UnitForm.RENAME
+    form = UnitForm(request.POST or None, company=company, edit=True, own=unit.position.name, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "reports_to": unit.reports_to.name if unit.reports_to else ""})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         # Изменение названия = переименование: проверяем, что такого названия ещё нет
@@ -341,7 +334,7 @@ def unit_edit(request, pk):
             AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Изменено: единиц %(n)s") % {"n": unit.units})
             messages.success(request, _("Записано"))
             return redirect("structure")
-    return render(request, "core/form.html", {"form": form, "title": _("Должность в структуре"), "sub": str(unit), "ok": _("Записать и закрыть"), "back_url": reverse("structure"), "delete_url": reverse("unit_delete", args=[unit.pk]), **_unit_form_ctx(company)})
+    return render(request, "core/form.html", {"form": form, "title": _("Должность в структуре"), "sub": str(unit), "ok": _("Записать и закрыть"), "back_url": reverse("structure"), "delete_url": reverse("unit_delete", args=[unit.pk])})
 
 
 @login_required

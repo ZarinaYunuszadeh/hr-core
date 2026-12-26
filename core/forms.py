@@ -148,19 +148,70 @@ class SetupForm(forms.Form):
         return d
 
 
+NEW = "__new__"
+
+
 class UnitForm(forms.Form):
-    position = forms.CharField(label=_("Должность"), max_length=200, help_text=_("Выберите из списка или впишите новую."))
+    """Должность в структуре. При создании всё выбирается из списков; новое название вводится только через «Создать…»."""
     RENAME = _("Если изменить название, оно поменяется везде, где встречается.")
+    position = forms.CharField(label=_("Должность"), max_length=200)
+    position_new = forms.CharField(label=_("Название новой должности"), max_length=200, required=False)
     branch = forms.CharField(label=_("Филиал"), max_length=200)
+    branch_new = forms.CharField(label=_("Название нового филиала"), max_length=200, required=False)
     department = forms.CharField(label=_("Подразделение"), max_length=200)
-    units = forms.IntegerField(label=_("Штатных единиц"), min_value=1, max_value=500, initial=1)
-    reports_to = forms.CharField(label=_("Кому подчиняется (должность)"), max_length=200, required=False, help_text=_("Оставьте пустым для первого руководителя."))
+    department_new = forms.CharField(label=_("Название нового подразделения"), max_length=200, required=False)
+    units = forms.IntegerField(label=_("Сколько человек на этой должности"), min_value=1, max_value=500, initial=1)
+    reports_to = forms.CharField(label=_("Кому подчиняется"), max_length=200, required=False)
+
+    def __init__(self, *a, company, edit=False, own=None, **kw):
+        from .models import Branch, Department, Position, StaffUnit
+        from . import setup_plans as sp
+        super().__init__(*a, **kw)
+        self.edit = edit
+        names = lambda m: list(m.objects.filter(company=company).order_by("name").values_list("name", flat=True))
+        in_use = sorted(set(StaffUnit.objects.filter(company=company).values_list("position__name", flat=True)))
+        boss = [("", _("— никому: это первый руководитель —"))] + [(n, n) for n in in_use if n != own]
+        self.fields["reports_to"].widget = forms.Select(choices=boss)
+        self.allowed = {"reports_to": {n for n, _x in boss}}
+        if edit:
+            for k in ("position", "branch", "department"):
+                self.fields[k].help_text = self.RENAME
+                del self.fields[k + "_new"]
+            return
+
+        def select(key, have, catalog, new_label):
+            low = {x.lower() for x in have}
+            extra = [x for x in catalog if x.lower() not in low]
+            groups = [("", _("— выберите из списка —"))]
+            if have:
+                groups.append((_("Уже есть в компании"), [(x, x) for x in have]))
+            if extra:
+                groups.append((_("Готовые названия"), [(x, x) for x in extra]))
+            groups.append((_("Нет в списке"), [(NEW, new_label)]))
+            self.fields[key].widget = forms.Select(choices=groups)
+            self.allowed[key] = set(have) | set(extra)
+
+        select("position", names(Position), sp.POSITIONS, _("➕ Создать новую должность…"))
+        select("branch", names(Branch), [], _("➕ Создать новый филиал…"))
+        select("department", names(Department), sp.DEPARTMENTS, _("➕ Создать новое подразделение…"))
 
     def clean(self):
         d = super().clean()
-        for k in ("position", "branch", "department", "reports_to"):
+        if not self.edit:
+            for k in ("position", "branch", "department"):
+                v = d.get(k)
+                if v == NEW:
+                    name = " ".join((d.get(k + "_new") or "").split())
+                    if not name:
+                        self.add_error(k + "_new", _("Впишите название."))
+                    d[k] = name
+                elif v and v not in self.allowed[k]:
+                    self.add_error(k, _("Выберите значение из списка."))
+        for k in ("position", "branch", "department"):
             if d.get(k):
                 d[k] = " ".join(d[k].split())
+        if d.get("reports_to") and d["reports_to"] not in self.allowed["reports_to"]:
+            self.add_error("reports_to", _("Выберите руководителя из списка."))
         if d.get("position") and d.get("reports_to") and d["position"].lower() == d["reports_to"].lower():
             self.add_error("reports_to", _("Должность не может подчиняться сама себе."))
         return d
