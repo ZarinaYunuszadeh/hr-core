@@ -1,13 +1,13 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from .i18n import t_lazy as _
 from .models import StaffUnit
 
 
 class UnitChoice(forms.ModelChoiceField):
     def label_from_instance(self, u):
-        return f"{u.branch} — {u.position} (вакантно: {u.vacant})"
+        return f"{u.branch} — {u.position} ({_('вакантно')}: {u.vacant})"
 
 
 class HireForm(forms.Form):
@@ -45,6 +45,13 @@ class EmployeeForm(forms.Form):
 
 class LoginForm(AuthenticationForm):
     """Вход, устойчивый к мелким ошибкам ввода: пробелы по краям и регистр логина."""
+
+    error_messages = {**AuthenticationForm.error_messages, "invalid_login": _("Логин или пароль введены неверно. Проверьте раскладку клавиатуры и Caps Lock.")}
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fields["username"].label = _("Логин")
+        self.fields["password"].label = _("Пароль")
 
     def clean(self):
         u = self.cleaned_data.get("username")
@@ -120,7 +127,7 @@ class SetupForm(forms.Form):
     company = forms.CharField(label=_("Название компании"), max_length=200)
     kind = forms.ChoiceField(label=_("Вид деятельности"), choices=[])
     n_branches = forms.IntegerField(label=_("Сколько у вас филиалов (магазинов, точек)"), min_value=1, max_value=30, initial=1)
-    names = forms.CharField(label=_("Названия филиалов (можно не заполнять)"), required=False, widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Магазин на Навои\nМагазин в Кагане"}),
+    names = forms.CharField(label=_("Названия филиалов (можно не заполнять)"), required=False, widget=forms.Textarea(attrs={"rows": 3}),
                             help_text=_("Каждое название с новой строки. Если оставить пустым, будут «Филиал 1», «Филиал 2». Переименовать можно позже."))
     per_branch = forms.IntegerField(label=_("Сколько человек работает в одном филиале (примерно)"), min_value=3, max_value=200, initial=8)
     warehouse = forms.BooleanField(label=_("Есть центральный склад"), required=False)
@@ -128,7 +135,7 @@ class SetupForm(forms.Form):
     def __init__(self, *a, **kw):
         from .setup_plans import TYPES
         super().__init__(*a, **kw)
-        self.fields["kind"].choices = TYPES
+        self.fields["kind"].choices = [(k, _(v)) for k, v in TYPES]
 
     def clean(self):
         d = super().clean()
@@ -140,7 +147,7 @@ class SetupForm(forms.Form):
         n = d.get("n_branches") or 1
         i = 1
         while len(names) < n:
-            cand = f"Филиал {i}"
+            cand = f"{_('Филиал')} {i}"
             if cand not in names:
                 names.append(cand)
             i += 1
@@ -191,9 +198,9 @@ class UnitForm(forms.Form):
             self.fields[key].widget = forms.Select(choices=groups)
             self.allowed[key] = set(have) | set(extra)
 
-        select("position", names(Position), sp.POSITIONS, _("➕ Создать новую должность…"))
+        select("position", names(Position), [str(_(x)) for x in sp.POSITIONS], _("➕ Создать новую должность…"))
         select("branch", names(Branch), [], _("➕ Создать новый филиал…"))
-        select("department", names(Department), sp.DEPARTMENTS, _("➕ Создать новое подразделение…"))
+        select("department", names(Department), [str(_(x)) for x in sp.DEPARTMENTS], _("➕ Создать новое подразделение…"))
 
     def clean(self):
         d = super().clean()

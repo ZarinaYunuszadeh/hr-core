@@ -1,22 +1,22 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ d.number }}</title>
+{% load hrl %}<!doctype html><html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ d.number }}</title>
 <style>body{font:14px/1.6 "Times New Roman",serif;color:#000;max-width:720px;margin:24px auto;padding:0 24px}h1{font-size:17px;text-align:center;margin:26px 0 2px}.c{text-align:center}.r{margin-left:55%}.sig{margin-top:44px;display:flex;justify-content:space-between;gap:20px}.bar{font:13px Arial;background:#FBED9E;padding:8px 12px;margin:-24px -24px 24px;display:flex;gap:8px;align-items:center}.bar button{min-height:28px;padding:0 12px;border:1px solid #C9A300;background:#FFDB4D;font-weight:bold;border-radius:3px;cursor:pointer}@media print{.bar{display:none}body{margin:0 auto}}</style></head><body>
-<div class="bar"><button onclick="window.print()">Печать</button><span>Типовая форма. Сверьте текст с вашим юристом.</span></div>
+<div class="bar"><button onclick="window.print()">{% t "Печать" %}</button><span>{% t "Типовая форма. Сверьте текст с вашим юристом." %}</span></div>
 {% if kind == "order" %}
 <p class="c">{{ d.company.name }}</p>
-<h1>ПРИКАЗ № {{ d.number }}</h1>
-<p class="c">{% if d.kind == "hire" %}о приёме на работу{% elif d.kind == "transfer" %}о переводе на другую работу{% else %}о прекращении трудового договора{% endif %}</p>
+<h1>{% t "ПРИКАЗ №" %} {{ d.number }}</h1>
+<p class="c">{% if d.kind == "hire" %}{% t "о приёме на работу" %}{% elif d.kind == "transfer" %}{% t "о переводе на другую работу" %}{% else %}{% t "о прекращении трудового договора" %}{% endif %}</p>
 <p class="c">{{ d.date|date:"d.m.Y" }}</p>
-<p>ПРИКАЗЫВАЮ:</p>
-{% if d.kind == "hire" %}<p>Принять {{ e.full_name }} на должность «{{ d.to_unit.position }}», {{ d.to_unit.branch }}, подразделение «{{ d.to_unit.department }}», с {{ d.date|date:"d.m.Y" }}{% if d.probation_months %}, с испытательным сроком {{ d.probation_months }} мес.{% else %}, без испытательного срока{% endif %}.</p><p>Основание: заявление работника, трудовой договор.</p>
-{% elif d.kind == "transfer" %}<p>Перевести {{ e.full_name }}{% if d.from_unit %} с должности «{{ d.from_unit.position }}», {{ d.from_unit.branch }},{% endif %} на должность «{{ d.to_unit.position }}», {{ d.to_unit.branch }}, с {{ d.date|date:"d.m.Y" }}.</p><p>Основание: заявление работника.</p>
-{% else %}<p>Прекратить трудовой договор с {{ e.full_name }}{% if d.from_unit %}, должность «{{ d.from_unit.position }}», {{ d.from_unit.branch }}{% endif %}. Последний рабочий день: {{ d.date|date:"d.m.Y" }}.</p><p>Основание: {{ d.reason|default:"________________" }}.</p>{% endif %}
-<div class="sig"><span>Руководитель ____________________</span><span>С приказом ознакомлен(а) ____________________</span></div>
+<p>{% t "ПРИКАЗЫВАЮ:" %}</p>
+{% if d.kind == "hire" %}<p>{% t "Принять" %} {{ e.full_name }} {% t "на должность «" %}{{ d.to_unit.position }}», {{ d.to_unit.branch }}{% t ", подразделение «" %}{{ d.to_unit.department }}{% t "», с" %} {{ d.date|date:"d.m.Y" }}{% if d.probation_months %}{% t ", с испытательным сроком" %} {{ d.probation_months }} {% t "мес." %}{% else %}{% t ", без испытательного срока" %}{% endif %}.</p><p>{% t "Основание: заявление работника, трудовой договор." %}</p>
+{% elif d.kind == "transfer" %}<p>{% t "Перевести" %} {{ e.full_name }}{% if d.from_unit %} {% t "с должности «" %}{{ d.from_unit.position }}», {{ d.from_unit.branch }},{% endif %} {% t "на должность «" %}{{ d.to_unit.position }}», {{ d.to_unit.branch }}{% t ", с" %} {{ d.date|date:"d.m.Y" }}.</p><p>{% t "Основание: заявление работника." %}</p>
+{% else %}<p>{% t "Прекратить трудовой договор с" %} {{ e.full_name }}{% if d.from_unit %}{% t ", должность «" %}{{ d.from_unit.position }}», {{ d.from_unit.branch }}{% endif %}{% t ". Последний рабочий день:" %} {{ d.date|date:"d.m.Y" }}.</p><p>{% t "Основание:" %} {{ d.reason|default:"________________" }}.</p>{% endif %}
+<div class="sig"><span>{% t "Руководитель ____________________" %}</span><span>{% t "С приказом ознакомлен(а) ____________________" %}</span></div>
 {% else %}
-<p class="r">Руководителю {{ d.company.name }}<br>от {{ e.full_name }}</p>
-<h1>ЗАЯВЛЕНИЕ</h1>
-{% if d.kind == "hire" %}<p>Прошу принять меня на должность «{{ d.to_unit.position }}», {{ d.to_unit.branch }}, с {{ d.date|date:"d.m.Y" }}.</p>
-{% elif d.kind == "transfer" %}<p>Прошу перевести меня на должность «{{ d.to_unit.position }}», {{ d.to_unit.branch }}, с {{ d.date|date:"d.m.Y" }}.</p>
-{% else %}<p>Прошу прекратить трудовой договор со мной. Последний рабочий день: {{ d.date|date:"d.m.Y" }}. Основание: {{ d.reason|default:"________________" }}.</p>{% endif %}
-<div class="sig"><span>Дата ____________________</span><span>Подпись ____________________</span></div>
+<p class="r">{% t "Руководителю" %} {{ d.company.name }}<br>{% t "от" %} {{ e.full_name }}</p>
+<h1>{% t "ЗАЯВЛЕНИЕ" %}</h1>
+{% if d.kind == "hire" %}<p>{% t "Прошу принять меня на должность «" %}{{ d.to_unit.position }}», {{ d.to_unit.branch }}{% t ", с" %} {{ d.date|date:"d.m.Y" }}.</p>
+{% elif d.kind == "transfer" %}<p>{% t "Прошу перевести меня на должность «" %}{{ d.to_unit.position }}», {{ d.to_unit.branch }}{% t ", с" %} {{ d.date|date:"d.m.Y" }}.</p>
+{% else %}<p>{% t "Прошу прекратить трудовой договор со мной. Последний рабочий день:" %} {{ d.date|date:"d.m.Y" }}{% t ". Основание:" %} {{ d.reason|default:"________________" }}.</p>{% endif %}
+<div class="sig"><span>{% t "Дата ____________________" %}</span><span>{% t "Подпись ____________________" %}</span></div>
 {% endif %}
 </body></html>

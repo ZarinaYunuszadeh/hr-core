@@ -1,16 +1,16 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>Документы</h1><p class="sub">Создайте документ, распечатайте шаблон или откройте файл</p>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{% t "Документы" %}</h1><p class="sub">{% t "Создайте документ, распечатайте шаблон или откройте файл" %}</p>
 <div class="grid">
-<div class="grp"><h3>Создать документ</h3><div class="tpl">
-<div><b><a href="{% url 'hire' %}">Приём на работу</a></b><small>Документ, приказ и заявление</small></div>
-<div><b><a href="{% url 'employees' %}">Кадровый перевод</a></b><small>Откройте карточку сотрудника</small></div>
-<div><b><a href="{% url 'employees' %}">Увольнение</a></b><small>Откройте карточку сотрудника</small></div>
-<div><b><a href="{% url 'tpls' %}">Документ из шаблона</a></b><small>Заявления, справки, бланки</small></div></div></div>
-<div class="grp"><h3>Шаблоны</h3>{% for t in tpls %}<div class="kv"><span>{% if t.fillable %}<a href="{% url 'tpl_fill' t.pk %}">{{ t.title }}</a>{% else %}<a href="{% url 'tpl_file' t.pk %}" target="_blank" rel="noopener">{{ t.title }}</a>{% endif %}</span><b>{{ t.ext }}</b></div>{% empty %}<p class="mut">Шаблонов пока нет.</p>{% endfor %}
-<p style="margin-top:8px"><a href="{% url 'tpls' %}">Все шаблоны</a>{% if request.user.can_edit_hr %} · <a href="{% url 'tpl_upload' %}">Загрузить шаблон</a>{% endif %}</p></div>
+<div class="grp"><h3>{% t "Создать документ" %}</h3><div class="tpl">
+<div><b><a href="{% url 'hire' %}">{% t "Приём на работу" %}</a></b><small>{% t "Документ, приказ и заявление" %}</small></div>
+<div><b><a href="{% url 'employees' %}">{% t "Кадровый перевод" %}</a></b><small>{% t "Откройте карточку сотрудника" %}</small></div>
+<div><b><a href="{% url 'employees' %}">{% t "Увольнение" %}</a></b><small>{% t "Откройте карточку сотрудника" %}</small></div>
+<div><b><a href="{% url 'tpls' %}">{% t "Документ из шаблона" %}</a></b><small>{% t "Заявления, справки, бланки" %}</small></div></div></div>
+<div class="grp"><h3>{% t "Шаблоны" %}</h3>{% for t in tpls %}<div class="kv"><span>{% if t.fillable %}<a href="{% url 'tpl_fill' t.pk %}">{{ t.title }}</a>{% else %}<a href="{% url 'tpl_file' t.pk %}" target="_blank" rel="noopener">{{ t.title }}</a>{% endif %}</span><b>{{ t.ext }}</b></div>{% empty %}<p class="mut">{% t "Шаблонов пока нет." %}</p>{% endfor %}
+<p style="margin-top:8px"><a href="{% url 'tpls' %}">{% t "Все шаблоны" %}</a>{% if request.user.can_edit_hr %} · <a href="{% url 'tpl_upload' %}">{% t "Загрузить шаблон" %}</a>{% endif %}</p></div>
 </div>
-<div class="grp" style="margin-top:14px"><h3>Последние файлы</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b>{{ a.uploaded_at|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">Файлов пока нет. Откройте документ и приложите подписанный приказ.</p>{% endfor %}</div>
-<div class="grp" style="margin-top:14px"><h3>Последние документы</h3><div class="tw"><table><thead><tr><th>Дата</th><th>Номер</th><th>Вид документа</th><th>Сотрудник</th><th>Вложения</th><th>Печать</th></tr></thead><tbody>
-{% for d in docs %}<tr><td>{{ d.date|date:"d.m.Y" }}</td><td><a href="{% url 'document' d.pk %}">{{ d.number }}</a></td><td>{{ d.get_kind_display }}</td><td>{{ d.employee.full_name }}</td><td>{% if d.n_files %}<span class="st dismissed">📎 {{ d.n_files }}</span>{% else %}<span class="st nofile">нет файла</span>{% endif %}</td><td><a href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">приказ</a> · <a href="{% url 'document_print' d.pk 'application' %}" target="_blank" rel="noopener">заявление</a></td></tr>
-{% empty %}<tr><td colspan="6" class="c mut" style="padding:20px">Документов пока нет.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="grp" style="margin-top:14px"><h3>{% t "Последние файлы" %}</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b>{{ a.uploaded_at|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">{% t "Файлов пока нет. Откройте документ и приложите подписанный приказ." %}</p>{% endfor %}</div>
+<div class="grp" style="margin-top:14px"><h3>{% t "Последние документы" %}</h3><div class="tw"><table><thead><tr><th>{% t "Дата" %}</th><th>{% t "Номер" %}</th><th>{% t "Вид документа" %}</th><th>{% t "Сотрудник" %}</th><th>{% t "Вложения" %}</th><th>{% t "Печать" %}</th></tr></thead><tbody>
+{% for d in docs %}<tr><td>{{ d.date|date:"d.m.Y" }}</td><td><a href="{% url 'document' d.pk %}">{{ d.number }}</a></td><td>{{ d.get_kind_display }}</td><td>{{ d.employee.full_name }}</td><td>{% if d.n_files %}<span class="st dismissed">📎 {{ d.n_files }}</span>{% else %}<span class="st nofile">{% t "нет файла" %}</span>{% endif %}</td><td><a href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">{% t "приказ" %}</a> · <a href="{% url 'document_print' d.pk 'application' %}" target="_blank" rel="noopener">{% t "заявление" %}</a></td></tr>
+{% empty %}<tr><td colspan="6" class="c mut" style="padding:20px">{% t "Документов пока нет." %}</td></tr>{% endfor %}</tbody></table></div></div>
 {% endblock %}

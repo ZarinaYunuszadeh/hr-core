@@ -1,15 +1,15 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>{{ d.get_kind_display }} {{ d.number }} от {{ d.date|date:"d.m.Y" }} <small>(проведён)</small></h1>
-<div class="ac"><a class="btn" href="{% url 'documents' %}">← К журналу</a><a class="btn p" href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">Печать: приказ</a><a class="btn" href="{% url 'document_print' d.pk 'application' %}" target="_blank" rel="noopener">Печать: заявление</a></div>
-<div class="grid"><div class="grp"><h3>Документ</h3>
-<div class="kv"><span>Номер</span><b>{{ d.number }}</b></div><div class="kv"><span>Дата</span><b>{{ d.date|date:"d.m.Y" }}</b></div><div class="kv"><span>Вид документа</span><b>{{ d.get_kind_display }}</b></div>
-<div class="kv"><span>Сотрудник</span><b><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></b></div>
-{% if d.from_unit %}<div class="kv"><span>Прежняя должность</span><b>{{ d.from_unit.position }}, {{ d.from_unit.branch }}</b></div>{% endif %}
-{% if d.to_unit %}<div class="kv"><span>Должность</span><b>{{ d.to_unit.position }}, {{ d.to_unit.branch }}</b></div>{% endif %}
-{% if d.probation_months %}<div class="kv"><span>Испытательный срок</span><b>{{ d.probation_months }} мес.</b></div>{% endif %}
-{% if d.reason %}<div class="kv"><span>Основание</span><b>{{ d.reason }}</b></div>{% endif %}
-<div class="kv"><span>Ответственный</span><b>{{ d.author.get_full_name|default:d.author.username }}</b></div></div>
-<div class="grp"><h3>Вложения</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b><span class="st dismissed">{{ a.ext }}</span> {{ a.size|filesizeformat }}</b></div>{% empty %}<p class="mut">Файлов нет. Приложите подписанный приказ или заявление.</p>{% endfor %}
-{% if request.user.can_edit_hr %}<form method="post" enctype="multipart/form-data" class="f" style="margin-top:10px">{% csrf_token %}{{ form.as_p }}<div class="ac"><button class="btn">Приложить файл</button></div></form>{% endif %}</div></div>
-<p class="note">Печатные формы заполняются из данных документа. Тексты форм типовые: перед использованием сверьте их с вашим юристом.</p>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{{ d.get_kind_display }} {{ d.number }} {% t "от" %} {{ d.date|date:"d.m.Y" }} <small>{% t "(проведён)" %}</small></h1>
+<div class="ac"><a class="btn" href="{% url 'documents' %}">{% t "← К журналу" %}</a><a class="btn p" href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">{% t "Печать: приказ" %}</a><a class="btn" href="{% url 'document_print' d.pk 'application' %}" target="_blank" rel="noopener">{% t "Печать: заявление" %}</a></div>
+<div class="grid"><div class="grp"><h3>{% t "Документ" %}</h3>
+<div class="kv"><span>{% t "Номер" %}</span><b>{{ d.number }}</b></div><div class="kv"><span>{% t "Дата" %}</span><b>{{ d.date|date:"d.m.Y" }}</b></div><div class="kv"><span>{% t "Вид документа" %}</span><b>{{ d.get_kind_display }}</b></div>
+<div class="kv"><span>{% t "Сотрудник" %}</span><b><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></b></div>
+{% if d.from_unit %}<div class="kv"><span>{% t "Прежняя должность" %}</span><b>{{ d.from_unit.position }}, {{ d.from_unit.branch }}</b></div>{% endif %}
+{% if d.to_unit %}<div class="kv"><span>{% t "Должность" %}</span><b>{{ d.to_unit.position }}, {{ d.to_unit.branch }}</b></div>{% endif %}
+{% if d.probation_months %}<div class="kv"><span>{% t "Испытательный срок" %}</span><b>{{ d.probation_months }} {% t "мес." %}</b></div>{% endif %}
+{% if d.reason %}<div class="kv"><span>{% t "Основание" %}</span><b>{{ d.reason }}</b></div>{% endif %}
+<div class="kv"><span>{% t "Ответственный" %}</span><b>{{ d.author.get_full_name|default:d.author.username }}</b></div></div>
+<div class="grp"><h3>{% t "Вложения" %}</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b><span class="st dismissed">{{ a.ext }}</span> {{ a.size|filesizeformat }}</b></div>{% empty %}<p class="mut">{% t "Файлов нет. Приложите подписанный приказ или заявление." %}</p>{% endfor %}
+{% if request.user.can_edit_hr %}<form method="post" enctype="multipart/form-data" class="f" style="margin-top:10px">{% csrf_token %}{{ form.as_p }}<div class="ac"><button class="btn">{% t "Приложить файл" %}</button></div></form>{% endif %}</div></div>
+<p class="note">{% t "Печатные формы заполняются из данных документа. Тексты форм типовые: перед использованием сверьте их с вашим юристом." %}</p>
 {% endblock %}

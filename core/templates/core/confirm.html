@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}{% block body %}
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
 <h1>{{ title }}</h1><p class="sub">{{ text }}</p><p>{{ note }}</p>
-<form method="post">{% csrf_token %}<div class="ac"><button class="btn p">Удалить</button><a class="btn" href="{{ back_url }}">Отмена</a></div></form>
+<form method="post">{% csrf_token %}<div class="ac"><button class="btn p">{% t "Удалить" %}</button><a class="btn" href="{{ back_url }}">{% t "Отмена" %}</a></div></form>
 {% endblock %}

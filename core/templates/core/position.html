@@ -1,13 +1,13 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>{{ p.name }} <small>(Профиль должности)</small></h1><p class="sub">{{ unit.branch }} · {{ unit.department }}</p>
-<div class="ac"><a class="btn" href="{% url 'staff' %}">← К штатному расписанию</a>{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'position_edit' unit.pk %}">Изменить</a>{% endif %}<button class="btn" onclick="window.print()">Печать</button></div>
-<p><span class="st dismissed">Штатных единиц: {{ unit.units }}</span> <span class="st ok">Занято: {{ unit.occupied }}</span>{% if unit.vacant %} <span class="st vac">Вакантно: {{ unit.vacant }}</span>{% endif %}</p>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{{ p.name }} <small>{% t "(Профиль должности)" %}</small></h1><p class="sub">{{ unit.branch }} · {{ unit.department }}</p>
+<div class="ac"><a class="btn" href="{% url 'staff' %}">{% t "← К штатному расписанию" %}</a>{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'position_edit' unit.pk %}">{% t "Изменить" %}</a>{% endif %}<button class="btn" onclick="window.print()">{% t "Печать" %}</button></div>
+<p><span class="st dismissed">{% t "Штатных единиц:" %} {{ unit.units }}</span> <span class="st ok">{% t "Занято:" %} {{ unit.occupied }}</span>{% if unit.vacant %} <span class="st vac">{% t "Вакантно:" %} {{ unit.vacant }}</span>{% endif %}</p>
 <div class="grid">
-<div class="grp"><h3>Цель должности</h3>{% if p.purpose %}<p style="margin:0">{{ p.purpose }}</p>{% else %}<p class="mut" style="margin:0">Не заполнено. Нажмите «Изменить» и внесите из должностной инструкции.</p>{% endif %}</div>
-<div class="grp"><h3>Подчинённость</h3><div class="kv"><span>Непосредственный руководитель</span><b>{{ unit.reports_to|default:"—" }}</b></div><div class="kv"><span>Подчинённые должности</span><b>{{ subs|join:", "|default:"нет" }}</b></div></div>
-<div class="grp"><h3>Основные задачи и обязанности</h3>{% if duties %}<ul style="margin:0;padding-left:18px">{% for x in duties %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="mut" style="margin:0">Не заполнено.</p>{% endif %}</div>
-<div class="grp"><h3>Требования, знания и навыки</h3>{% if reqs %}<ul style="margin:0;padding-left:18px">{% for x in reqs %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="mut" style="margin:0">Не заполнено.</p>{% endif %}</div>
-<div class="grp"><h3>Сотрудники на должности</h3>{% for e in people %}<div class="kv"><span><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></span><b>{{ e.get_status_display }}</b></div>{% empty %}<p class="mut" style="margin:0">Никого нет.</p>{% endfor %}</div>
+<div class="grp"><h3>{% t "Цель должности" %}</h3>{% if p.purpose %}<p style="margin:0">{{ p.purpose }}</p>{% else %}<p class="mut" style="margin:0">{% t "Не заполнено. Нажмите «Изменить» и внесите из должностной инструкции." %}</p>{% endif %}</div>
+<div class="grp"><h3>{% t "Подчинённость" %}</h3><div class="kv"><span>{% t "Непосредственный руководитель" %}</span><b>{{ unit.reports_to|default:"—" }}</b></div><div class="kv"><span>{% t "Подчинённые должности" %}</span><b>{% if subs %}{{ subs|join:", " }}{% else %}{% t "нет" %}{% endif %}</b></div></div>
+<div class="grp"><h3>{% t "Основные задачи и обязанности" %}</h3>{% if duties %}<ul style="margin:0;padding-left:18px">{% for x in duties %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="mut" style="margin:0">{% t "Не заполнено." %}</p>{% endif %}</div>
+<div class="grp"><h3>{% t "Требования, знания и навыки" %}</h3>{% if reqs %}<ul style="margin:0;padding-left:18px">{% for x in reqs %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="mut" style="margin:0">{% t "Не заполнено." %}</p>{% endif %}</div>
+<div class="grp"><h3>{% t "Сотрудники на должности" %}</h3>{% for e in people %}<div class="kv"><span><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></span><b>{{ e.get_status_display }}</b></div>{% empty %}<p class="mut" style="margin:0">{% t "Никого нет." %}</p>{% endfor %}</div>
 </div>
-<p class="note">Профиль должности общий для всех филиалов. Из него будут браться требования вакансии, программа адаптации и курсы.</p>
+<p class="note">{% t "Профиль должности общий для всех филиалов. Из него будут браться требования вакансии, программа адаптации и курсы." %}</p>
 {% endblock %}

@@ -1,11 +1,12 @@
 """Kim nimani ko‘radi: hamma so‘rov shu yerdan o‘tadi."""
 from django.core.exceptions import PermissionDenied
+from .i18n import t as _
 from .models import Employee, HRDocument, StaffUnit
 
 
 def company_of(user):
     if not user.company_id:
-        raise PermissionDenied("Пользователь не привязан к компании.")
+        raise PermissionDenied(_("Пользователь не привязан к компании."))
     return user.company
 
 
@@ -34,4 +35,4 @@ def documents_for(user):
 
 def require_hr(user):
     if not user.can_edit_hr:
-        raise PermissionDenied("Действие доступно только HR.")
+        raise PermissionDenied(_("Действие доступно только HR."))

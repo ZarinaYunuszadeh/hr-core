@@ -1,6 +1,6 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>{{ title }} <small>(в разработке)</small></h1>
-<p class="sub">Этот раздел ещё не подключён. В нём будет:</p>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{{ title }} <small>{% t "(в разработке)" %}</small></h1>
+<p class="sub">{% t "Этот раздел ещё не подключён. В нём будет:" %}</p>
 <ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>
-<p class="note">Раздел «Кадры» и отчёт «Штатные сотрудники» уже работают.</p>
+<p class="note">{% t "Раздел «Кадры» и отчёт «Штатные сотрудники» уже работают." %}</p>
 {% endblock %}

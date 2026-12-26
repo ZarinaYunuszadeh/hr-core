@@ -494,3 +494,47 @@ class OrgAndSetup(TestCase):
         self.assertRedirects(self.client.post(reverse("unit_add"), {**ok, "branch": "__new__", "branch_new": "Yangi filial"}), reverse("structure"))
         u = StaffUnit.objects.get(company=self.a, position__name="SMM-специалист")
         self.assertEqual((u.branch.name, u.department.name), ("Yangi filial", "Маркетинг"))
+
+
+class Languages(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.client.force_login(self.hra)
+
+    def test_every_interface_string_has_uz_and_en(self):
+        import glob, json, re
+        from pathlib import Path
+        base = Path(__file__).parent
+        found = set()
+        for f in glob.glob(str(base / "templates/core/*.html")):
+            if f.endswith("print.html") and not f.endswith("tpl_print.html"):
+                continue  # тексты приказа и заявления переводятся только после проверки юристом
+            found |= set(re.findall(r'\{% t "(.*?)" %\}', Path(f).read_text(encoding="utf-8")))
+        for f in glob.glob(str(base / "*.py")):
+            if f.endswith("tests.py"):
+                continue
+            found |= {m for m in re.findall(r'_\(\s*"((?:[^"\\\\]|\\\\.)*)"', Path(f).read_text(encoding="utf-8"))}
+        found = {x for x in found if re.search("[А-Яа-яЁё]", x)}
+        self.assertGreater(len(found), 300)
+        for lang in ("uz", "en"):
+            d = json.loads((base / "i18n_data" / f"{lang}.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(found - set(d)), [], lang)
+
+    def test_switch_language(self):
+        self.assertIn("Структура предприятия", self.client.get(reverse("structure")).content.decode())
+        self.client.post(reverse("set_language"), {"language": "uz", "next": "/"})
+        html = self.client.get(reverse("structure")).content.decode()
+        self.assertIn("Korxona tuzilmasi", html)
+        self.assertIn('<html lang="uz">', html)
+        self.assertIn("Tayyor nomlar", self.client.get(reverse("unit_add")).content.decode())
+        self.client.post(reverse("set_language"), {"language": "en", "next": "/"})
+        self.assertIn("Org structure", self.client.get(reverse("structure")).content.decode())
+        self.client.logout()
+        self.client.post(reverse("set_language"), {"language": "en", "next": "/"})
+        self.assertIn("Sign in", self.client.get(reverse("login")).content.decode())
+
+    def test_setup_creates_names_in_chosen_language(self):
+        self.client.post(reverse("set_language"), {"language": "uz", "next": "/"})
+        self.client.post(reverse("setup"), {"company": "X", "kind": "retail", "n_branches": 2, "per_branch": 8})
+        self.assertEqual(sorted(Branch.objects.filter(company=self.a).values_list("name", flat=True)), ["Bosh ofis", "Filial 1", "Filial 2"])
+        self.assertTrue(StaffUnit.objects.filter(company=self.a, position__name="Sotuvchi-maslahatchi", reports_to__name="Do‘kon boshqaruvchisi").exists())

@@ -1,8 +1,8 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>Штатное расписание</h1><p class="sub">на {% now "d.m.Y" %}</p><div class="ac"><button class="btn" onclick="window.print()">Печать</button></div>
-<form class="fb" method="get"><label>Филиал: <select name="branch" onchange="this.form.submit()"><option value="">Все филиалы</option>{% for b in branches %}<option value="{{ b.id }}"{% if branch == b.id|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label><span class="mut" style="margin-left:auto">Щелчок по должности открывает профиль должности</span></form>
-<div class="tw"><table><thead><tr><th>Филиал</th><th>Подразделение</th><th>Должность</th><th class="r">Штатных единиц</th><th class="r">Занято</th><th class="r">Вакантно</th><th>Руководитель</th></tr></thead><tbody>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{% t "Штатное расписание" %}</h1><p class="sub">{% t "на" %} {% now "d.m.Y" %}</p><div class="ac"><button class="btn" onclick="window.print()">{% t "Печать" %}</button></div>
+<form class="fb" method="get"><label>{% t "Филиал:" %} <select name="branch" onchange="this.form.submit()"><option value="">{% t "Все филиалы" %}</option>{% for b in branches %}<option value="{{ b.id }}"{% if branch == b.id|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label><span class="mut" style="margin-left:auto">{% t "Щелчок по должности открывает профиль должности" %}</span></form>
+<div class="tw"><table><thead><tr><th>{% t "Филиал" %}</th><th>{% t "Подразделение" %}</th><th>{% t "Должность" %}</th><th class="r">{% t "Штатных единиц" %}</th><th class="r">{% t "Занято" %}</th><th class="r">{% t "Вакантно" %}</th><th>{% t "Руководитель" %}</th></tr></thead><tbody>
 {% for u in rows %}<tr><td>{{ u.branch }}</td><td>{{ u.department }}</td><td><a href="{% url 'position' u.pk %}">{{ u.position }}</a></td><td class="r">{{ u.units }}</td><td class="r">{{ u.occupied }}</td><td class="r">{% if u.vacant %}<span class="st vac">{{ u.vacant }}</span>{% else %}0{% endif %}</td><td>{{ u.reports_to|default:"—" }}</td></tr>{% endfor %}</tbody>
-<tfoot><tr><td>Итого</td><td></td><td></td><td class="r">{{ t_units }}</td><td class="r">{{ t_occ }}</td><td class="r">{{ t_vac }}</td><td></td></tr></tfoot></table></div>
-<p class="note">«Занято» и «Вакантно» считаются из проведённых документов: после приёма или увольнения таблица меняется сама.</p>
+<tfoot><tr><td>{% t "Итого" %}</td><td></td><td></td><td class="r">{{ t_units }}</td><td class="r">{{ t_occ }}</td><td class="r">{{ t_vac }}</td><td></td></tr></tfoot></table></div>
+<p class="note">{% t "«Занято» и «Вакантно» считаются из проведённых документов: после приёма или увольнения таблица меняется сама." %}</p>
 {% endblock %}

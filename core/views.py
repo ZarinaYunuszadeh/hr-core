@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext as _
+from .i18n import t as _
 
 from . import scope
 from . import ai
@@ -91,17 +91,17 @@ def home(request):
         ends.append((d, min(nxt - timedelta(days=1), today)))
         d = (d - timedelta(days=1)).replace(day=1)
     for start, end in reversed(ends):
-        labels.append(MONTHS[start.month - 1])
+        labels.append(_(MONTHS[start.month - 1]))
         values.append(sum(1 for e in all_emps if e.hired_on and e.hired_on <= end and (not e.dismissed_on or e.dismissed_on > end)))
     tasks = []
     if probation:
-        tasks.append((f"Испытательный срок: {len(probation)}", "Проверьте сроки и примите решение", reverse("employees") + "?status=probation"))
+        tasks.append((_("Испытательный срок") + f": {len(probation)}", _("Проверьте сроки и примите решение"), reverse("employees") + "?status=probation"))
     if vacant:
-        tasks.append((f"Вакантные штатные единицы: {vacant}", "Откройте штатное расписание", reverse("staff")))
+        tasks.append((_("Вакантные штатные единицы") + f": {vacant}", _("Откройте штатное расписание"), reverse("staff")))
     if no_phone:
-        tasks.append((f"Карточки без телефона: {no_phone}", "Заполните личные данные сотрудников", reverse("employees")))
+        tasks.append((_("Карточки без телефона") + f": {no_phone}", _("Заполните личные данные сотрудников"), reverse("employees")))
     if no_birth:
-        tasks.append((f"Карточки без даты рождения: {no_birth}", "Заполните личные данные сотрудников", reverse("employees")))
+        tasks.append((_("Карточки без даты рождения") + f": {no_birth}", _("Заполните личные данные сотрудников"), reverse("employees")))
     avg = (values[-1] + values[-2]) / 2 if len(values) > 1 and (values[-1] + values[-2]) else 0
     ctx = {
         "today": today, "total": total, "probation": len(probation), "units": t_units, "vacant": vacant,
@@ -109,7 +109,7 @@ def home(request):
         "docs_m": scope.documents_for(u).filter(date__gte=m0).count(),
         "tasks": tasks, "docs": scope.documents_for(u)[:6],
         "by_branch": [(n, c, round(c / mxb * 100)) for n, c in sorted(by_branch.items())],
-        "donut": _donut([("Работает", total - len(probation), "#3A9D5D"), ("Испытательный срок", len(probation), "#F2C230"), ("Вакантно", vacant, "#CCCCCC")]),
+        "donut": _donut([(_("Работает"), total - len(probation), "#3A9D5D"), (_("Испытательный срок"), len(probation), "#F2C230"), (_("Вакантно"), vacant, "#CCCCCC")]),
         "line": _line(labels, values),
         "turnover": f"{fired_m / avg * 100:.1f}".replace(".", ",") if avg else "0",
     }
@@ -136,7 +136,7 @@ def employees(request):
     base = request.GET.copy()
     base.pop("sort", None)
     base.pop("dir", None)
-    cols = [{"key": k, "label": l, "on": k == sort, "desc": k == sort and direction == "desc",
+    cols = [{"key": k, "label": _(l), "on": k == sort, "desc": k == sort and direction == "desc",
              "url": "?" + "&".join(filter(None, [base.urlencode(), f"sort={k}", "dir=desc" if k == sort and direction != "desc" else "dir=asc"]))} for k, l in COLS]
     return render(request, "core/employees.html", {"rows": qs, "q": q, "branch": branch, "status": status, "cols": cols, "sort": sort, "dir": direction,
                                                    "branches": Branch.objects.filter(company=scope.company_of(u)), "statuses": Employee.Status.choices})
@@ -242,7 +242,7 @@ def structure(request):
         x.occ = len(ppl)
         x.vac = max(0, x.units - x.occ)
         x.names = [f"{e.last_name} {e.first_name[:1]}." for e in ppl[:2]] if x.units <= 2 else []
-        x.all_names = ", ".join(f"{e.last_name} {e.first_name[:1]}." for e in ppl[:4]) + (f" и ещё {len(ppl) - 4}" if len(ppl) > 4 else "")
+        x.all_names = ", ".join(f"{e.last_name} {e.first_name[:1]}." for e in ppl[:4]) + (" " + _("и ещё") + f" {len(ppl) - 4}" if len(ppl) > 4 else "")
     mode = "list" if request.GET.get("view") == "list" else "chart"
     tree = _tree(units)
     # Список: по филиалам, внутри филиала в порядке подчинённости, с отступом по уровню
@@ -376,10 +376,11 @@ def setup(request):
         company.name = d["company"]
         company.save(update_fields=["name"])
         n = 0
-        for bname, rows in [(sp.OFFICE, sp.head_office(d["kind"], d["warehouse"]))] + [(b, sp.branch(d["kind"], d["per_branch"])) for b in d["branches"]]:
+        # Названия создаются на языке, который сейчас выбран у пользователя
+        for bname, rows in [(_(sp.OFFICE), sp.head_office(d["kind"], d["warehouse"]))] + [(b, sp.branch(d["kind"], d["per_branch"])) for b in d["branches"]]:
             br = _named(Branch, company, bname)
             for dep, pos, units, boss in rows:
-                StaffUnit.objects.create(company=company, branch=br, department=_named(Department, company, dep), position=_named(Position, company, pos), units=units, reports_to=_named(Position, company, boss) if boss else None)
+                StaffUnit.objects.create(company=company, branch=br, department=_named(Department, company, _(dep)), position=_named(Position, company, _(pos)), units=units, reports_to=_named(Position, company, _(boss)) if boss else None)
                 n += units
         AuditLog.objects.create(company=company, user=u, action="setup", target=company.name, details=_("Создана структура: штатных единиц %(n)s") % {"n": n})
         messages.success(request, _("Структура готова: штатных единиц %(n)s. Проверьте схему и поправьте под себя.") % {"n": n})
@@ -622,7 +623,7 @@ def planned(request, key):
         from django.http import Http404
         raise Http404
     title, items = PLANNED[key]
-    return render(request, "core/planned.html", {"title": title, "items": items})
+    return render(request, "core/planned.html", {"title": _(title), "items": [_(x) for x in items]})
 
 
 def manifest(request):

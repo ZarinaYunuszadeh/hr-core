@@ -1,5 +1,5 @@
-{% extends "core/base.html" %}{% block body %}
-<h1>Журнал регистрации</h1><p class="sub">Кто, когда и что изменил</p>
-<div class="tw"><table><thead><tr><th>Время</th><th>Пользователь</th><th>Объект</th><th>Подробности</th></tr></thead><tbody>
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{% t "Журнал регистрации" %}</h1><p class="sub">{% t "Кто, когда и что изменил" %}</p>
+<div class="tw"><table><thead><tr><th>{% t "Время" %}</th><th>{% t "Пользователь" %}</th><th>{% t "Объект" %}</th><th>{% t "Подробности" %}</th></tr></thead><tbody>
 {% for a in rows %}<tr><td>{{ a.at|date:"d.m.Y H:i" }}</td><td>{{ a.user.get_full_name|default:a.user.username }}</td><td>{{ a.target }}</td><td>{{ a.details }}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

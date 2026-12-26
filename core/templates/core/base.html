@@ -1,6 +1,6 @@
-{% load i18n %}<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}HR: кадры и зарплата{% endblock %}</title>
+{% load hrl %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% t "HR: кадры и зарплата" %}{% endblock %}</title>
 <link rel="manifest" href="{% url 'manifest' %}"><link rel="icon" href="{% url 'icon' %}"><meta name="theme-color" content="#FBED9E">
 <style>
 *{box-sizing:border-box}html,body{margin:0}
@@ -77,39 +77,41 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 .leg{margin:0 0 8px}.lg{display:inline-block;width:12px;height:10px;border:1px solid #B9B9B9;border-top:3px solid #2E9B57;margin:0 3px 0 8px;vertical-align:-1px}.lg.part{border-top-color:#E0B800}.lg.none{border-top-color:#C0392B}
 form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.f input[type=checkbox]{flex:0 0 auto;width:16px;height:16px}
 @media print{.bx .tools,.leg{display:none}.orgw{overflow:visible}}
+.lng{display:flex;gap:0}.lng button{min-height:26px;padding:0 8px;border:1px solid #C9B74A;background:#FFF9D6;cursor:pointer;margin-left:-1px}.lng button:first-of-type{border-radius:3px 0 0 3px;margin-left:0}.lng button:last-of-type{border-radius:0 3px 3px 0}.lng button.on{background:#FFDB4D;font-weight:bold}
 .flds code{display:inline-block;background:#FFF9D6;border:1px solid #E9D676;border-radius:3px;padding:1px 6px;margin:0 4px 6px 0;font:12px Consolas,monospace}
 @media print{.sys,.secs,.fn,.ac,.fb{display:none !important}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
-<div class="sys"><b class="t">{{ request.user.company.name|default:"HR" }}: кадры и зарплата</b><span class="sp"></span>
-<form method="get" action="{% url 'employees' %}"><input type="search" name="q" placeholder="Поиск сотрудника" aria-label="Поиск сотрудника"></form>
+<div class="sys"><b class="t">{{ request.user.company.name|default:"HR" }}{% t ": кадры и зарплата" %}</b><span class="sp"></span>
+<form method="get" action="{% url 'employees' %}"><input type="search" name="q" placeholder="{% t "Поиск сотрудника" %}" aria-label="{% t "Поиск сотрудника" %}"></form>
 <span>{{ request.user.get_full_name|default:request.user.username }} ({{ request.user.get_role_display }})</span>
-<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">Выход</button></form></div>
-<div class="wrap"><nav class="secs" aria-label="Разделы">
-<a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><i aria-hidden="true">⌂</i>Главное</a>
+<form method="post" action="{% url 'set_language' %}" class="lng" aria-label="Язык / Til / Language">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button name="language" value="uz" class="{% if LANGUAGE_CODE == 'uz' %}on{% endif %}" lang="uz">O‘z</button><button name="language" value="ru" class="{% if LANGUAGE_CODE == 'ru' %}on{% endif %}" lang="ru">Рус</button><button name="language" value="en" class="{% if LANGUAGE_CODE == 'en' %}on{% endif %}" lang="en">Eng</button></form>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">{% t "Выход" %}</button></form></div>
+<div class="wrap"><nav class="secs" aria-label="{% t "Разделы" %}">
+<a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><i aria-hidden="true">⌂</i>{% t "Главное" %}</a>
 {% with hr='employees employee employee_edit hire move dismiss staff position position_edit structure unit_add unit_edit unit_delete documents document' %}
-<a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><i aria-hidden="true">☰</i>Кадры</a>
+<a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><i aria-hidden="true">☰</i>{% t "Кадры" %}</a>
 {% if n in hr %}<div class="subs">
-<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}cur{% endif %}">Сотрудники</a>
-<a href="{% url 'documents' %}" class="{% if n in 'documents document' %}cur{% endif %}">Кадровые документы</a>
-<a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">Штатное расписание</a>
-<a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">Структура предприятия</a>
+<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}cur{% endif %}">{% t "Сотрудники" %}</a>
+<a href="{% url 'documents' %}" class="{% if n in 'documents document' %}cur{% endif %}">{% t "Кадровые документы" %}</a>
+<a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">{% t "Штатное расписание" %}</a>
+<a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
 </div>{% endif %}{% endwith %}
-<a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>Подбор персонала</a>
-{% if k == 'recruiting' %}<div class="subs"><a href="#" class="cur">Вакансии и кандидаты</a></div>{% endif %}
-<a href="{% url 'planned' 'learning' %}" class="{% if k == 'learning' %}on{% endif %}"><i aria-hidden="true">✎</i>Адаптация и обучение</a>
-{% if k == 'learning' %}<div class="subs"><a href="#" class="cur">Адаптация и курсы</a></div>{% endif %}
-<a href="{% url 'planned' 'time' %}" class="{% if k == 'time' %}on{% endif %}"><i aria-hidden="true">◷</i>Учёт времени</a>
-{% if k == 'time' %}<div class="subs"><a href="#" class="cur">Табель и графики</a></div>{% endif %}
-<a href="{% url 'planned' 'payroll' %}" class="{% if k == 'payroll' %}on{% endif %}"><i aria-hidden="true">∑</i>Зарплата</a>
-{% if k == 'payroll' %}<div class="subs"><a href="#" class="cur">Начисление зарплаты</a></div>{% endif %}
-{% with dn='workplace archive tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}<a href="{% url 'workplace' %}" class="{% if n in dn %}on{% endif %}"><i aria-hidden="true">▣</i>Документы</a>
-{% if n in dn %}<div class="subs"><a href="{% url 'workplace' %}" class="{% if n == 'workplace' %}cur{% endif %}">Рабочее место</a><a href="{% url 'tpls' %}" class="{% if n in 'tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}cur{% endif %}">Шаблоны</a><a href="{% url 'archive' %}" class="{% if n == 'archive' %}cur{% endif %}">Архив файлов</a></div>{% endif %}{% endwith %}
-<a href="{% url 'assistant' %}" class="{% if n == 'assistant' %}on{% endif %}"><i aria-hidden="true">✦</i>AI-помощник</a>
-<a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><i aria-hidden="true">▤</i>Отчёты</a>
-{% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">Штатные сотрудники</a></div>{% endif %}
-{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n in 'audit setup' %}on{% endif %}"><i aria-hidden="true">⚙</i>Администрирование</a>
-{% if n in 'audit setup' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">Журнал регистрации</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">Быстрый старт</a></div>{% endif %}{% endif %}
+<a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
+{% if k == 'recruiting' %}<div class="subs"><a href="#" class="cur">{% t "Вакансии и кандидаты" %}</a></div>{% endif %}
+<a href="{% url 'planned' 'learning' %}" class="{% if k == 'learning' %}on{% endif %}"><i aria-hidden="true">✎</i>{% t "Адаптация и обучение" %}</a>
+{% if k == 'learning' %}<div class="subs"><a href="#" class="cur">{% t "Адаптация и курсы" %}</a></div>{% endif %}
+<a href="{% url 'planned' 'time' %}" class="{% if k == 'time' %}on{% endif %}"><i aria-hidden="true">◷</i>{% t "Учёт времени" %}</a>
+{% if k == 'time' %}<div class="subs"><a href="#" class="cur">{% t "Табель и графики" %}</a></div>{% endif %}
+<a href="{% url 'planned' 'payroll' %}" class="{% if k == 'payroll' %}on{% endif %}"><i aria-hidden="true">∑</i>{% t "Зарплата" %}</a>
+{% if k == 'payroll' %}<div class="subs"><a href="#" class="cur">{% t "Начисление зарплаты" %}</a></div>{% endif %}
+{% with dn='workplace archive tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}<a href="{% url 'workplace' %}" class="{% if n in dn %}on{% endif %}"><i aria-hidden="true">▣</i>{% t "Документы" %}</a>
+{% if n in dn %}<div class="subs"><a href="{% url 'workplace' %}" class="{% if n == 'workplace' %}cur{% endif %}">{% t "Рабочее место" %}</a><a href="{% url 'tpls' %}" class="{% if n in 'tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}cur{% endif %}">{% t "Шаблоны" %}</a><a href="{% url 'archive' %}" class="{% if n == 'archive' %}cur{% endif %}">{% t "Архив файлов" %}</a></div>{% endif %}{% endwith %}
+<a href="{% url 'assistant' %}" class="{% if n == 'assistant' %}on{% endif %}"><i aria-hidden="true">✦</i>{% t "AI-помощник" %}</a>
+<a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><i aria-hidden="true">▤</i>{% t "Отчёты" %}</a>
+{% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">{% t "Штатные сотрудники" %}</a></div>{% endif %}
+{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n in 'audit setup' %}on{% endif %}"><i aria-hidden="true">⚙</i>{% t "Администрирование" %}</a>
+{% if n in 'audit setup' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a></div>{% endif %}{% endif %}
 </nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
 {% endwith %}{% else %}{% block anon %}{% endblock %}{% endif %}
 </body></html>
