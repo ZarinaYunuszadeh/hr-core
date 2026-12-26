@@ -315,13 +315,26 @@ def unit_edit(request, pk):
     company = unit.company
     form = UnitForm(request.POST or None, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "reports_to": unit.reports_to.name if unit.reports_to else ""})
     for k in ("position", "branch", "department"):
-        form.fields[k].disabled = True
-        form.fields[k].help_text = ""
+        form.fields[k].help_text = UnitForm.RENAME
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        if d["units"] < unit.occupied:
+        # Изменение названия = переименование: проверяем, что такого названия ещё нет
+        renames = []
+        for k, obj in (("position", unit.position), ("branch", unit.branch), ("department", unit.department)):
+            if d[k] != obj.name:
+                if type(obj).objects.filter(company=company, name__iexact=d[k]).exclude(pk=obj.pk).exists():
+                    form.add_error(k, _("Такое название уже есть. Выберите другое."))
+                else:
+                    renames.append((obj, d[k]))
+        if form.errors:
+            pass
+        elif d["units"] < unit.occupied:
             form.add_error("units", _("Занято %(n)s. Сначала переведите или увольте сотрудников, затем уменьшайте число единиц.") % {"n": unit.occupied})
         else:
+            for obj, name in renames:
+                AuditLog.objects.create(company=company, user=u, action="staff", target=obj.name, details=_("Переименовано: %(n)s") % {"n": name})
+                obj.name = name
+                obj.save(update_fields=["name"])
             unit.units = d["units"]
             unit.reports_to = _named(Position, company, d["reports_to"]) if d["reports_to"] else None
             unit.save()

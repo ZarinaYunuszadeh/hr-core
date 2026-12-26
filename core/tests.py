@@ -413,9 +413,10 @@ class OrgAndSetup(TestCase):
         self.assertEqual(Branch.objects.filter(company=self.a).count(), 2)
         self.assertEqual(self.client.post(reverse("unit_add"), {"position": "stajyor", "branch": "Filial 1", "department": "Savdo", "units": 1}).status_code, 200)
         e1, e2 = hire(self.a, unit, self.hra, name="B1"), hire(self.a, unit, self.hra, name="B2")
-        r = self.client.post(reverse("unit_edit", args=[unit.pk]), {"units": 1, "reports_to": "Sotuvchi"})
+        base = {"position": "Stajyor", "branch": "Filial 1", "department": "Savdo"}
+        r = self.client.post(reverse("unit_edit", args=[unit.pk]), {**base, "units": 1, "reports_to": "Sotuvchi"})
         self.assertEqual(r.status_code, 200)
-        self.client.post(reverse("unit_edit", args=[unit.pk]), {"units": 5, "reports_to": ""})
+        self.client.post(reverse("unit_edit", args=[unit.pk]), {**base, "units": 5, "reports_to": ""})
         unit.refresh_from_db()
         self.assertEqual((unit.units, unit.reports_to), (5, None))
 
@@ -435,7 +436,7 @@ class OrgAndSetup(TestCase):
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
 
     def test_setup_builds_structure_for_empty_company(self):
-        r = self.client.post(reverse("setup"), {"company": "Yangi Do'kon", "kind": "retail", "branches": "Markaz\nChorsu\nMarkaz", "per_branch": 10, "warehouse": "on"})
+        r = self.client.post(reverse("setup"), {"company": "Yangi Do'kon", "kind": "retail", "n_branches": 2, "names": "Markaz\nChorsu\nMarkaz", "per_branch": 10, "warehouse": "on"})
         self.assertRedirects(r, reverse("structure"))
         self.a.refresh_from_db()
         self.assertEqual(self.a.name, "Yangi Do'kon")
@@ -450,7 +451,7 @@ class OrgAndSetup(TestCase):
 
     def test_setup_locked_when_employees_exist(self):
         hire(self.a, self.ua, self.hra)
-        self.client.post(reverse("setup"), {"company": "X", "kind": "office", "branches": "A", "per_branch": 5})
+        self.client.post(reverse("setup"), {"company": "X", "kind": "office", "n_branches": 1, "per_branch": 5})
         self.a.refresh_from_db()
         self.assertEqual(self.a.name, "Alfa")
         self.assertTrue(StaffUnit.objects.filter(pk=self.ua.pk).exists())
@@ -468,3 +469,16 @@ class OrgAndSetup(TestCase):
             self.client.post(reverse("unit_add"), {"position": f"Mutaxassis {i}", "branch": "Filial 1", "department": "Savdo", "units": 1, "reports_to": "Sotuvchi"})
         html = self.client.get(reverse("structure")).content.decode()
         self.assertIn('<ul class="c">', html)
+
+    def test_rename_branch_and_position_everywhere(self):
+        base = {"position": "Sotuvchi", "branch": "Filial 1", "department": "Savdo", "units": 2, "reports_to": ""}
+        self.assertEqual(self.client.post(reverse("unit_edit", args=[self.ua.pk]), {**base, "branch": "filial 2"}).status_code, 200)
+        self.client.post(reverse("unit_edit", args=[self.ua.pk]), {**base, "branch": "Markaziy do'kon", "position": "Sotuvchi-maslahatchi"})
+        self.ua.refresh_from_db(); self.ua2.refresh_from_db()
+        self.assertEqual((self.ua.branch.name, self.ua2.position.name, self.ua2.branch.name), ("Markaziy do'kon", "Sotuvchi-maslahatchi", "Filial 2"))
+        self.assertEqual(Branch.objects.filter(company=self.a).count(), 2)
+        self.assertEqual(self.ub.position.name, "Sotuvchi")
+
+    def test_setup_names_branches_itself(self):
+        self.client.post(reverse("setup"), {"company": "X", "kind": "horeca", "n_branches": 3, "names": "Markaz", "per_branch": 12})
+        self.assertEqual(sorted(Branch.objects.filter(company=self.a).values_list("name", flat=True)), ["Markaz", "Главный офис", "Филиал 1", "Филиал 2"])

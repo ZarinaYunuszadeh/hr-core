@@ -119,8 +119,10 @@ class FillForm(forms.Form):
 class SetupForm(forms.Form):
     company = forms.CharField(label=_("Название компании"), max_length=200)
     kind = forms.ChoiceField(label=_("Вид деятельности"), choices=[])
-    branches = forms.CharField(label=_("Филиалы (каждый с новой строки)"), widget=forms.Textarea(attrs={"rows": 4}), help_text=_("Например: Магазин на Навои. Если филиал один, напишите одно название."))
-    per_branch = forms.IntegerField(label=_("Сотрудников в одном филиале (примерно)"), min_value=3, max_value=200, initial=8)
+    n_branches = forms.IntegerField(label=_("Сколько у вас филиалов (магазинов, точек)"), min_value=1, max_value=30, initial=1)
+    names = forms.CharField(label=_("Названия филиалов (можно не заполнять)"), required=False, widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Магазин на Навои\nМагазин в Кагане"}),
+                            help_text=_("Каждое название с новой строки. Если оставить пустым, будут «Филиал 1», «Филиал 2». Переименовать можно позже."))
+    per_branch = forms.IntegerField(label=_("Сколько человек работает в одном филиале (примерно)"), min_value=3, max_value=200, initial=8)
     warehouse = forms.BooleanField(label=_("Есть центральный склад"), required=False)
 
     def __init__(self, *a, **kw):
@@ -128,21 +130,27 @@ class SetupForm(forms.Form):
         super().__init__(*a, **kw)
         self.fields["kind"].choices = TYPES
 
-    def clean_branches(self):
+    def clean(self):
+        d = super().clean()
         names = []
-        for x in self.cleaned_data["branches"].splitlines():
+        for x in (d.get("names") or "").splitlines():
             x = " ".join(x.split())[:200]
             if x and x not in names:
                 names.append(x)
-        if not names:
-            raise forms.ValidationError(_("Укажите хотя бы один филиал."))
-        if len(names) > 30:
-            raise forms.ValidationError(_("Не больше 30 филиалов за один раз. Остальные добавите позже."))
-        return names
+        n = d.get("n_branches") or 1
+        i = 1
+        while len(names) < n:
+            cand = f"Филиал {i}"
+            if cand not in names:
+                names.append(cand)
+            i += 1
+        d["branches"] = names[:30]
+        return d
 
 
 class UnitForm(forms.Form):
     position = forms.CharField(label=_("Должность"), max_length=200, help_text=_("Выберите из списка или впишите новую."))
+    RENAME = _("Если изменить название, оно поменяется везде, где встречается.")
     branch = forms.CharField(label=_("Филиал"), max_length=200)
     department = forms.CharField(label=_("Подразделение"), max_length=200)
     units = forms.IntegerField(label=_("Штатных единиц"), min_value=1, max_value=500, initial=1)
