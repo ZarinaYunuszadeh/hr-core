@@ -114,8 +114,8 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 <a href="{% url 'assistant' %}" class="{% if n == 'assistant' %}on{% endif %}"><i aria-hidden="true">✦</i>{% t "AI-помощник" %}</a>
 <a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><i aria-hidden="true">▤</i>{% t "Отчёты" %}</a>
 {% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">{% t "Штатные сотрудники" %}</a></div>{% endif %}
-{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n in 'audit setup' %}on{% endif %}"><i aria-hidden="true">⚙</i>{% t "Администрирование" %}</a>
-{% if n in 'audit setup' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a></div>{% endif %}{% endif %}
+{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n in 'audit setup data_import' %}on{% endif %}"><i aria-hidden="true">⚙</i>{% t "Администрирование" %}</a>
+{% if n in 'audit setup data_import' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a><a href="{% url 'data_import' %}" class="{% if n == 'data_import' %}cur{% endif %}">{% t "Загрузка из Excel" %}</a></div>{% endif %}{% endif %}
 </nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
 {% endwith %}{% else %}{% block anon %}{% endblock %}{% endif %}
 <script>document.addEventListener("click",function(e){document.querySelectorAll("details.lng[open]").forEach(function(d){if(!d.contains(e.target))d.removeAttribute("open")})})</script>

@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("unit_add", []), ("setup", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("unit_add", []), ("setup", []), ("data_import", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -538,3 +538,64 @@ class Languages(TestCase):
         self.client.post(reverse("setup"), {"company": "X", "kind": "retail", "n_branches": 2, "per_branch": 8})
         self.assertEqual(sorted(Branch.objects.filter(company=self.a).values_list("name", flat=True)), ["Bosh ofis", "Filial 1", "Filial 2"])
         self.assertTrue(StaffUnit.objects.filter(company=self.a, position__name="Sotuvchi-maslahatchi", reports_to__name="Do‘kon boshqaruvchisi").exists())
+
+
+class ExcelImport(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=2)
+        self.client.force_login(self.hra)
+
+    def book(self, struct, emps=()):
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["h"] * 5)
+        for r in struct:
+            ws.append(r)
+        ws2 = wb.create_sheet()
+        ws2.append(["h"] * 9)
+        for r in emps:
+            ws2.append(r)
+        out = io.BytesIO()
+        wb.save(out)
+        return SimpleUploadedFile("data.xlsx", out.getvalue())
+
+    def test_template_downloads_and_parses_empty(self):
+        r = self.client.get(reverse("import_template"))
+        self.assertIn("attachment", r["Content-Disposition"])
+        r = self.client.post(reverse("data_import"), {"file": SimpleUploadedFile("t.xlsx", r.content)})
+        self.assertIn("В файле нет данных", r.content.decode())
+
+    def test_import_structure_and_employees(self):
+        struct = [["Ofis", "Rahbariyat", "Direktor", 1, ""], ["Ofis", "Marketing", "Marketing rahbari", 1, "Direktor"], ["Ofis", "Marketing", "SMM", 2, "Marketing rahbari"], ["Filial 1", "Savdo", "Sotuvchi", 5, "Direktor"]]
+        emps = [["Aliyeva", "Nodira", "", "+998 90 000 00 00", date(1995, 5, 1), "Ofis", "Rahbariyat", "Direktor", "01.02.2024"], ["Karimova", "Lola", "", "", None, "ofis", "marketing", "smm", date(2026, 12, 1)]]
+        r = self.client.post(reverse("data_import"), {"file": self.book(struct, emps)})
+        self.assertRedirects(r, reverse("structure"))
+        smm = StaffUnit.objects.get(company=self.a, position__name="SMM")
+        self.assertEqual((smm.units, smm.reports_to.name, smm.occupied), (2, "Marketing rahbari", 1))
+        self.ua.refresh_from_db()
+        self.assertEqual((self.ua.units, self.ua.reports_to.name), (5, "Direktor"))
+        e = Employee.objects.get(company=self.a, last_name="Aliyeva")
+        self.assertEqual((e.status, e.hired_on, e.birth_date, e.unit.position.name), (Employee.Status.ACTIVE, date(2024, 2, 1), date(1995, 5, 1), "Direktor"))
+        self.assertEqual(HRDocument.objects.filter(company=self.a, posted=True).count(), 2)
+        self.assertEqual(StaffUnit.objects.filter(company=self.b).count(), 2)
+        self.client.post(reverse("data_import"), {"file": self.book(struct)})
+        self.assertEqual(StaffUnit.objects.filter(company=self.a, position__name="SMM").count(), 1)
+
+    def test_any_error_saves_nothing(self):
+        struct = [["Ofis", "Rahbariyat", "Direktor", 1, ""], ["Ofis", "Marketing", "SMM", 1, "Yo'q rahbar"], ["Ofis", "", "Buxgalter", 1, ""], ["Ofis", "Rahbariyat", "Direktor", 1, ""]]
+        emps = [["Aliyeva", "N", "", "", "", "Ofis", "Rahbariyat", "Direktor", "noto'g'ri"], ["A", "B", "", "", "", "Ofis", "X", "Y", "01.01.2026"], ["C", "D", "", "", "", "Ofis", "Rahbariyat", "Direktor", "01.01.2026"], ["E", "F", "", "", "", "Ofis", "Rahbariyat", "Direktor", "01.01.2026"]]
+        html = self.client.post(reverse("data_import"), {"file": self.book(struct, emps)}).content.decode()
+        for part in ("строка 3", "не найден среди должностей", "строка 4", "уже есть выше", "не распознана", "не найдена в структуре", "больше нет свободных единиц"):
+            self.assertIn(part, html)
+        self.assertFalse(StaffUnit.objects.filter(company=self.a, position__name="Direktor").exists())
+        self.assertEqual(Employee.objects.filter(company=self.a).count(), 0)
+
+    def test_hr_only_and_bad_files(self):
+        self.assertIn("XLSX", self.client.post(reverse("data_import"), {"file": SimpleUploadedFile("a.csv", b"x")}).content.decode())
+        self.assertIn("не открывается", self.client.post(reverse("data_import"), {"file": SimpleUploadedFile("a.xlsx", b"not a zip")}).content.decode())
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        self.assertEqual(self.client.get(reverse("data_import")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("import_template")).status_code, 403)

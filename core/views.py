@@ -594,6 +594,40 @@ def archive(request):
 
 
 @login_required
+def import_template(request):
+    from . import importer
+    scope.require_hr(request.user)
+    return _serve(importer.template_bytes(), Attachment.TYPES["xlsx"], "hr-import.xlsx", inline=False)
+
+
+@login_required
+def data_import(request):
+    from . import importer
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    errors = []
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if not f or not f.name.lower().endswith(".xlsx"):
+            errors = [_("Выберите файл Excel (XLSX).")]
+        elif f.size > importer.MAX_SIZE:
+            errors = [_("Файл больше 3 МБ. Разделите его на части.")]
+        else:
+            struct, emps, errors = importer.parse(f.read(), company)
+            if not errors:
+                try:
+                    with transaction.atomic():
+                        made, changed, hired = importer.apply(company, u, struct, emps)
+                except ValidationError as e:
+                    errors = ["; ".join(e.messages)]
+                else:
+                    messages.success(request, _("Загружено. Новых должностей: %(a)s, изменено: %(b)s, принято сотрудников: %(c)s.") % {"a": made, "b": changed, "c": hired})
+                    return redirect("structure")
+    return render(request, "core/import.html", {"errors": errors})
+
+
+@login_required
 def reports(request):
     u = request.user
     emps = list(scope.employees_for(u).exclude(status=Employee.Status.DISMISSED).order_by("unit__branch__name", "unit__department__name", "last_name"))
