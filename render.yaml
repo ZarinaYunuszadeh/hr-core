@@ -3,7 +3,7 @@ databases:
     plan: free
 services:
   - type: web
-    name: hr-core
+    name: hr-yadro-app
     runtime: python
     plan: free
     buildCommand: ./build.sh
