@@ -1,0 +1,7 @@
+{% extends "core/base.html" %}{% block body %}
+<h1>Архив файлов</h1><p class="sub">Все приложенные файлы в одном списке</p>
+<form class="fb" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Поиск: название, фамилия, номер документа" aria-label="Поиск" style="flex:1;max-width:360px"><button class="btn">Найти</button><span class="mut" style="margin-left:auto">Файлов: {{ rows|length }}</span></form>
+<div class="tw"><table><thead><tr><th>Файл</th><th>Тип</th><th>Документ</th><th>Сотрудник</th><th>Загружен</th><th>Кем</th></tr></thead><tbody>
+{% for a in rows %}<tr><td><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></td><td><span class="st dismissed">{{ a.ext }}</span></td><td>{% if a.document %}<a href="{% url 'document' a.document_id %}">{{ a.document.number }}</a>{% else %}—{% endif %}</td><td>{{ a.employee.full_name|default:"—" }}</td><td>{{ a.uploaded_at|date:"d.m.Y H:i" }}</td><td>{{ a.uploaded_by.get_full_name|default:a.uploaded_by.username }}</td></tr>
+{% empty %}<tr><td colspan="6" class="c mut" style="padding:24px">Файлов пока нет. Откройте кадровый документ и приложите к нему файл.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

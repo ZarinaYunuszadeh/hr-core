@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -180,3 +180,105 @@ class ListsAndProfiles(TestCase):
         c2, ub, _, hr2 = make_company("beta")
         self.assertEqual(self.client.get(reverse("position", args=[ub.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("position_edit", args=[ub.pk]), {"purpose": "x"}).status_code, 404)
+
+
+from unittest import mock
+from django.core.files.uploadedfile import SimpleUploadedFile
+from . import ai
+from .models import Attachment
+
+
+class FilesAndPrint(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=3)
+        self.ea = hire(self.a, self.ua, self.hra, name="AlfaXodim", months=2)
+        self.ea2 = hire(self.a, self.ua2, self.hra, name="AlfaIkkinchi")
+        self.da = self.ea.documents.first()
+        self.client.force_login(self.hra)
+
+    def upload(self, name="buyruq.pdf", body=b"%PDF-1.4 test"):
+        return self.client.post(reverse("document", args=[self.da.pk]), {"title": "Imzolangan buyruq", "file": SimpleUploadedFile(name, body)})
+
+    def test_upload_download_and_isolation(self):
+        self.assertRedirects(self.upload(), reverse("document", args=[self.da.pk]))
+        att = Attachment.objects.get()
+        self.assertEqual((att.company, att.content_type, att.employee), (self.a, "application/pdf", self.ea))
+        r = self.client.get(reverse("file", args=[att.pk]))
+        self.assertEqual((r.status_code, r.content, r["X-Content-Type-Options"]), (200, b"%PDF-1.4 test", "nosniff"))
+        self.assertIn("Imzolangan buyruq", self.client.get(reverse("archive")).content.decode())
+        self.client.force_login(self.hrb)
+        self.assertEqual(self.client.get(reverse("file", args=[att.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("document", args=[self.da.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("document_print", args=[self.da.pk, "order"])).status_code, 404)
+        self.assertNotIn("Imzolangan buyruq", self.client.get(reverse("archive")).content.decode())
+
+    def test_bad_type_and_size_rejected(self):
+        self.assertEqual(self.upload("virus.exe").status_code, 200)
+        self.assertEqual(self.upload("page.html", b"<script>").status_code, 200)
+        self.assertEqual(self.upload("big.pdf", b"x" * (Attachment.MAX_SIZE + 1)).status_code, 200)
+        self.assertEqual(Attachment.objects.count(), 0)
+
+    def test_only_hr_uploads_and_manager_scope(self):
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.upload()
+        other = Attachment.objects.create(company=self.a, document=self.ea2.documents.first(), employee=self.ea2, title="Boshqa filial", filename="b.pdf", content_type="application/pdf", size=1, data=b"1")
+        mine = Attachment.objects.exclude(pk=other.pk).get()
+        self.client.force_login(m)
+        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.client.get(reverse("file", args=[mine.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("file", args=[other.pk])).status_code, 404)
+
+    def test_print_forms_filled_from_document(self):
+        html = self.client.get(reverse("document_print", args=[self.da.pk, "order"])).content.decode()
+        for part in ("AlfaXodim", self.da.number, "Sotuvchi", "2 мес"):
+            self.assertIn(part, html)
+        self.assertIn("ЗАЯВЛЕНИЕ", self.client.get(reverse("document_print", args=[self.da.pk, "application"])).content.decode())
+        self.assertEqual(self.client.get(reverse("document_print", args=[self.da.pk, "other"])).status_code, 404)
+
+    def test_journal_newest_first(self):
+        html = self.client.get(reverse("workplace")).content.decode()
+        self.assertLess(html.index(self.ea2.documents.first().number), html.index(self.da.number))
+
+    def test_journal_filter_no_file(self):
+        self.upload()
+        html = self.client.get(reverse("documents") + "?files=0").content.decode()
+        self.assertNotIn(self.da.number + "</a>", html)
+        self.assertIn(self.ea2.documents.first().number, html)
+
+
+class Assistant(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=3)
+        e = hire(self.a, self.ua, self.hra, name="AlfaXodim")
+        e.phone = "+998 90 111 22 33"
+        e.save()
+        hire(self.b, self.ub, self.hrb, name="BetaXodim")
+        self.client.force_login(self.hra)
+
+    def test_without_key_says_not_connected(self):
+        with mock.patch.dict("os.environ", {}, clear=False):
+            import os
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+            html = self.client.post(reverse("workplace"), {"q": "Salom"}).content.decode()
+        self.assertIn("не подключён", html)
+
+    def test_context_is_scoped_and_has_no_phone(self):
+        ctx = ai.build_context(self.hra)
+        self.assertIn("AlfaXodim", ctx)
+        self.assertNotIn("BetaXodim", ctx)
+        self.assertNotIn("111 22 33", ctx)
+
+    def test_answer_shown_and_logged(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "k"}), mock.patch("core.ai.call_api", return_value="Javob [Из программы]") as m:
+            html = self.client.post(reverse("workplace"), {"q": "Kim sinovda?"}).content.decode()
+        self.assertIn("Javob [Из программы]", html)
+        self.assertIn("AlfaXodim", m.call_args[0][0])
+        self.assertTrue(AuditLog.objects.filter(action="ai", company=self.a).exists())
+
+    def test_api_failure_is_friendly(self):
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "k"}), mock.patch("core.ai.call_api", side_effect=OSError("down")):
+            r = self.client.post(reverse("workplace"), {"q": "Salom"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("не отвечает", r.content.decode())

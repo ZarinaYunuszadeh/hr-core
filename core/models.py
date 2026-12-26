@@ -223,3 +223,36 @@ class AuditLog(CompanyOwned):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+class Attachment(CompanyOwned):
+    """Файл, приложенный к кадровому документу, сотруднику или должности.
+
+    Содержимое пока хранится в базе: это работает без отдельного хранилища.
+    При росте архива переносится в объектное хранилище без изменения интерфейса.
+    """
+    MAX_SIZE = 5 * 1024 * 1024
+    TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+             "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+
+    document = models.ForeignKey(HRDocument, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
+    position = models.ForeignKey(Position, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
+    title = models.CharField(_("Название"), max_length=200)
+    filename = models.CharField(max_length=200)
+    content_type = models.CharField(max_length=100)
+    size = models.PositiveIntegerField()
+    data = models.BinaryField()
+    uploaded_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at", "-id"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def ext(self):
+        return self.filename.rsplit(".", 1)[-1].upper() if "." in self.filename else ""

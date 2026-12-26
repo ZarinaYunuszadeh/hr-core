@@ -60,3 +60,19 @@ class PositionForm(forms.Form):
     purpose = forms.CharField(label=_("Цель должности"), required=False, widget=forms.Textarea(attrs={"rows": 3}))
     duties = forms.CharField(label=_("Основные задачи (каждая с новой строки)"), required=False, widget=forms.Textarea(attrs={"rows": 7}))
     requirements = forms.CharField(label=_("Требования (каждое с новой строки)"), required=False, widget=forms.Textarea(attrs={"rows": 5}))
+
+
+class UploadForm(forms.Form):
+    title = forms.CharField(label=_("Название"), max_length=200, required=False)
+    file = forms.FileField(label=_("Файл (PDF, JPG, PNG, DOCX, XLSX; до 5 МБ)"))
+
+    def clean_file(self):
+        from .models import Attachment
+        f = self.cleaned_data["file"]
+        ext = f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
+        if ext not in Attachment.TYPES:
+            raise forms.ValidationError(_("Этот тип файла не принимается. Загрузите PDF, JPG, PNG, DOCX или XLSX."))
+        if f.size > Attachment.MAX_SIZE:
+            raise forms.ValidationError(_("Файл больше 5 МБ. Уменьшите размер или разделите на части."))
+        f.safe_type = Attachment.TYPES[ext]
+        return f

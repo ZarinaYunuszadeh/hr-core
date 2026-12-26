@@ -3,14 +3,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from . import scope
-from .forms import DismissForm, EmployeeForm, HireForm, MoveForm, PositionForm
-from .models import AuditLog, Branch, Employee, HRDocument
+from . import ai
+from .forms import DismissForm, EmployeeForm, HireForm, MoveForm, PositionForm, UploadForm
+from .models import Attachment, AuditLog, Branch, Employee, HRDocument
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -224,9 +225,101 @@ def structure(request):
     return render(request, "core/structure.html", {"tree": [node(u) for u in roots]})
 
 
+def _docs_with_counts(user):
+    from django.db.models import Count
+    return scope.documents_for(user).annotate(n_files=Count("attachments")).order_by("-date", "-id")
+
+
 @login_required
 def documents(request):
-    return render(request, "core/documents.html", {"rows": scope.documents_for(request.user)[:200]})
+    qs = _docs_with_counts(request.user)
+    kind, files = request.GET.get("kind", ""), request.GET.get("files", "")
+    if kind in HRDocument.Kind.values:
+        qs = qs.filter(kind=kind)
+    if files == "1":
+        qs = qs.filter(n_files__gt=0)
+    elif files == "0":
+        qs = qs.filter(n_files=0)
+    return render(request, "core/documents.html", {"rows": qs[:200], "kind": kind, "files": files, "kinds": HRDocument.Kind.choices})
+
+
+def _attachments_for(user):
+    """Файлы видны только через документ или сотрудника, доступного пользователю."""
+    company = scope.company_of(user)
+    qs = Attachment.objects.filter(company=company).select_related("document", "employee", "position", "uploaded_by").defer("data")
+    if user.sees_whole_company:
+        return qs
+    emps = scope.employees_for(user)
+    return qs.filter(Q(document__employee__in=emps) | Q(employee__in=emps))
+
+
+@login_required
+def document(request, pk):
+    u = request.user
+    d = get_object_or_404(scope.documents_for(u), pk=pk)
+    form = UploadForm()
+    if request.method == "POST":
+        scope.require_hr(u)
+        form = UploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            f = form.cleaned_data["file"]
+            a = Attachment.objects.create(company=d.company, document=d, employee=d.employee, title=form.cleaned_data["title"] or f.name, filename=f.name[:200],
+                                          content_type=f.safe_type, size=f.size, data=f.read(), uploaded_by=u)
+            AuditLog.objects.create(company=d.company, user=u, action="upload", target=str(d), details=a.title)
+            messages.success(request, _("Файл приложен"))
+            return redirect("document", pk=d.pk)
+    return render(request, "core/document.html", {"d": d, "files": _attachments_for(u).filter(document=d), "form": form})
+
+
+@login_required
+def document_print(request, pk, kind):
+    d = get_object_or_404(scope.documents_for(request.user), pk=pk)
+    if kind not in ("order", "application"):
+        raise Http404
+    return render(request, "core/print.html", {"d": d, "kind": kind, "e": d.employee})
+
+
+@login_required
+def file_download(request, pk):
+    u = request.user
+    a = get_object_or_404(_attachments_for(u), pk=pk)
+    data = Attachment.objects.only("data").get(pk=a.pk).data
+    AuditLog.objects.create(company=a.company, user=u, action="open", target=a.title)
+    r = HttpResponse(bytes(data), content_type=a.content_type)
+    inline = a.content_type in ("application/pdf", "image/jpeg", "image/png")
+    from urllib.parse import quote
+    r["Content-Disposition"] = f"{'inline' if inline else 'attachment'}; filename*=UTF-8\'\'{quote(a.filename)}"
+    r["X-Content-Type-Options"] = "nosniff"
+    r["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:"
+    return r
+
+
+@login_required
+def workplace(request):
+    u = request.user
+    scope.company_of(u)
+    question, reply, error = "", "", ""
+    if request.method == "POST":
+        question = request.POST.get("q", "").strip()
+        if not ai.enabled():
+            error = _("AI-помощник ещё не подключён: в настройках сервера не задан ключ доступа.")
+        elif question:
+            try:
+                reply = ai.answer(u, question)
+                AuditLog.objects.create(company=u.company, user=u, action="ai", target=_("Вопрос AI-помощнику"), details=question[:200])
+            except Exception:
+                error = _("AI-помощник сейчас не отвечает. Попробуйте ещё раз через минуту.")
+    return render(request, "core/workplace.html", {"question": question, "reply": reply, "error": error, "ai_on": ai.enabled(),
+                                                   "docs": _docs_with_counts(u)[:12], "files": _attachments_for(u)[:8]})
+
+
+@login_required
+def archive(request):
+    qs = _attachments_for(request.user)
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(title__icontains=q) | Q(employee__last_name__icontains=q) | Q(document__number__icontains=q))
+    return render(request, "core/archive.html", {"rows": qs[:300], "q": q})
 
 
 @login_required
