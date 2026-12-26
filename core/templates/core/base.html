@@ -8,11 +8,13 @@ body{font:13px/1.35 Arial,Helvetica,sans-serif;color:#333;background:#fff}
 button,input,select,textarea{font:inherit;color:inherit}a{color:#0B5CAD;text-decoration:none}a:hover{text-decoration:underline}
 .sys{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#FBED9E;border-bottom:1px solid #E3CF62;padding:5px 12px;font-size:12px}
 .sys b.t{font-size:14px}.sys .sp{flex:1}.sys form{display:flex;gap:6px;margin:0}
-.secs{flex:0 0 190px;display:flex;flex-direction:column;background:#FBED9E;border-right:1px solid #D9C75A;padding:6px 0}
-.secs a{color:#333;min-height:40px;padding:8px 14px;display:flex;align-items:center;gap:10px}
-.secs a i{font-style:normal;font-size:18px;line-height:1;width:22px;text-align:center}.secs a:hover{background:#F5E27A;text-decoration:none}.secs a.on{background:#fff;box-shadow:inset 3px 0 0 #E0B800;font-weight:bold}
+.secs{flex:0 0 230px;display:flex;flex-direction:column;background:#FBED9E;border-right:1px solid #D9C75A;padding:6px 0}
+.secs>a{color:#333;min-height:40px;padding:8px 14px;display:flex;align-items:center;gap:10px}
+.secs>a i{font-style:normal;font-size:18px;line-height:1;width:22px;text-align:center}.secs>a:hover{background:#F5E27A;text-decoration:none}.secs>a.on{background:#F7DE6A;font-weight:bold}
+.subs{background:#FFF9D6;padding:4px 0;border-top:1px solid #E9D676;border-bottom:1px solid #E9D676}
+.subs a{display:block;padding:7px 14px 7px 46px;color:#0B5CAD;min-height:32px}.subs a:hover{background:#FFF3B5;text-decoration:none}.subs a.cur{background:#fff;color:#333;font-weight:bold;box-shadow:inset 3px 0 0 #E0B800}
 .wrap{display:flex;min-height:calc(100vh - 38px)}
-@media(max-width:860px){.wrap{flex-wrap:wrap}.secs{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #D9C75A;padding:0 6px}.secs a.on{box-shadow:inset 0 3px 0 #E0B800}}
+@media(max-width:860px){.wrap{flex-wrap:wrap}.secs{flex:1 1 100%;border-right:0;border-bottom:1px solid #D9C75A}}
 .fn{flex:0 1 200px;min-width:170px;max-width:100%;background:#F7F7F7;border-right:1px solid #D6D6D6;padding:10px 6px}
 .fn h6{margin:0 8px 6px;font-size:12px;color:#777;font-weight:normal;text-transform:uppercase;letter-spacing:.04em}
 .fn a{display:block;padding:7px 8px;border-radius:3px;min-height:32px}.fn a:hover{background:#ECECEC;text-decoration:none}.fn a.on{background:#FFF3B5;color:#333;font-weight:bold}
@@ -51,24 +53,26 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">Выход</button></form></div>
 <div class="wrap"><nav class="secs" aria-label="Разделы">
 <a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><i aria-hidden="true">⌂</i>Главное</a>
-<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss staff structure documents' %}on{% endif %}"><i aria-hidden="true">☰</i>Кадры</a>
+{% with hr='employees employee employee_edit hire move dismiss staff structure documents' %}
+<a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><i aria-hidden="true">☰</i>Кадры</a>
+{% if n in hr %}<div class="subs">
+<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}cur{% endif %}">Сотрудники</a>
+<a href="{% url 'documents' %}" class="{% if n == 'documents' %}cur{% endif %}">Кадровые документы</a>
+<a href="{% url 'staff' %}" class="{% if n == 'staff' %}cur{% endif %}">Штатное расписание</a>
+<a href="{% url 'structure' %}" class="{% if n == 'structure' %}cur{% endif %}">Структура предприятия</a>
+</div>{% endif %}{% endwith %}
 <a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>Подбор персонала</a>
+{% if k == 'recruiting' %}<div class="subs"><a href="#" class="cur">Вакансии и кандидаты</a></div>{% endif %}
 <a href="{% url 'planned' 'learning' %}" class="{% if k == 'learning' %}on{% endif %}"><i aria-hidden="true">✎</i>Адаптация и обучение</a>
+{% if k == 'learning' %}<div class="subs"><a href="#" class="cur">Адаптация и курсы</a></div>{% endif %}
 <a href="{% url 'planned' 'time' %}" class="{% if k == 'time' %}on{% endif %}"><i aria-hidden="true">◷</i>Учёт времени</a>
+{% if k == 'time' %}<div class="subs"><a href="#" class="cur">Табель и графики</a></div>{% endif %}
 <a href="{% url 'planned' 'payroll' %}" class="{% if k == 'payroll' %}on{% endif %}"><i aria-hidden="true">∑</i>Зарплата</a>
+{% if k == 'payroll' %}<div class="subs"><a href="#" class="cur">Начисление зарплаты</a></div>{% endif %}
 <a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><i aria-hidden="true">▤</i>Отчёты</a>
-{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n == 'audit' %}on{% endif %}"><i aria-hidden="true">⚙</i>Администрирование</a>{% endif %}
-</nav>
-<nav class="fn" aria-label="Функции раздела">
-{% if n in 'employees employee employee_edit hire move dismiss staff structure documents' %}<h6>Кадры</h6>
-<a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}on{% endif %}">Сотрудники</a>
-<a href="{% url 'documents' %}" class="{% if n == 'documents' %}on{% endif %}">Кадровые документы</a>
-<a href="{% url 'staff' %}" class="{% if n == 'staff' %}on{% endif %}">Штатное расписание</a>
-<a href="{% url 'structure' %}" class="{% if n == 'structure' %}on{% endif %}">Структура предприятия</a>
-{% elif n == 'reports' %}<h6>Отчёты</h6><a href="{% url 'reports' %}" class="on">Штатные сотрудники</a>
-{% elif n == 'audit' %}<h6>Администрирование</h6><a href="{% url 'audit' %}" class="on">Журнал регистрации</a>
-{% elif n == 'planned' %}<h6>Раздел</h6><a href="#" class="on">В разработке</a>
-{% else %}<h6>Главное</h6><a href="{% url 'home' %}" class="on">Начальная страница</a>{% endif %}
+{% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">Штатные сотрудники</a></div>{% endif %}
+{% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n == 'audit' %}on{% endif %}"><i aria-hidden="true">⚙</i>Администрирование</a>
+{% if n == 'audit' %}<div class="subs"><a href="{% url 'audit' %}" class="cur">Журнал регистрации</a></div>{% endif %}{% endif %}
 </nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
 {% endwith %}{% else %}{% block anon %}{% endblock %}{% endif %}
 </body></html>
