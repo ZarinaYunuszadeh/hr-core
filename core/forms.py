@@ -114,3 +114,45 @@ class FillForm(forms.Form):
     def __init__(self, *a, employees, **kw):
         super().__init__(*a, **kw)
         self.fields["employee"].queryset = employees
+
+
+class SetupForm(forms.Form):
+    company = forms.CharField(label=_("Название компании"), max_length=200)
+    kind = forms.ChoiceField(label=_("Вид деятельности"), choices=[])
+    branches = forms.CharField(label=_("Филиалы (каждый с новой строки)"), widget=forms.Textarea(attrs={"rows": 4}), help_text=_("Например: Магазин на Навои. Если филиал один, напишите одно название."))
+    per_branch = forms.IntegerField(label=_("Сотрудников в одном филиале (примерно)"), min_value=3, max_value=200, initial=8)
+    warehouse = forms.BooleanField(label=_("Есть центральный склад"), required=False)
+
+    def __init__(self, *a, **kw):
+        from .setup_plans import TYPES
+        super().__init__(*a, **kw)
+        self.fields["kind"].choices = TYPES
+
+    def clean_branches(self):
+        names = []
+        for x in self.cleaned_data["branches"].splitlines():
+            x = " ".join(x.split())[:200]
+            if x and x not in names:
+                names.append(x)
+        if not names:
+            raise forms.ValidationError(_("Укажите хотя бы один филиал."))
+        if len(names) > 30:
+            raise forms.ValidationError(_("Не больше 30 филиалов за один раз. Остальные добавите позже."))
+        return names
+
+
+class UnitForm(forms.Form):
+    position = forms.CharField(label=_("Должность"), max_length=200, help_text=_("Выберите из списка или впишите новую."))
+    branch = forms.CharField(label=_("Филиал"), max_length=200)
+    department = forms.CharField(label=_("Подразделение"), max_length=200)
+    units = forms.IntegerField(label=_("Штатных единиц"), min_value=1, max_value=500, initial=1)
+    reports_to = forms.CharField(label=_("Кому подчиняется (должность)"), max_length=200, required=False, help_text=_("Оставьте пустым для первого руководителя."))
+
+    def clean(self):
+        d = super().clean()
+        for k in ("position", "branch", "department", "reports_to"):
+            if d.get(k):
+                d[k] = " ".join(d[k].split())
+        if d.get("position") and d.get("reports_to") and d["position"].lower() == d["reports_to"].lower():
+            self.add_error("reports_to", _("Должность не может подчиняться сама себе."))
+        return d

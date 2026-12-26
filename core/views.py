@@ -11,8 +11,9 @@ from django.utils.translation import gettext as _
 from . import scope
 from . import ai
 from . import docfill
+from .forms import SetupForm, UnitForm
 from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, PositionForm, TemplateTextForm, TemplateUploadForm, UploadForm
-from .models import Attachment, AuditLog, Branch, Employee, HRDocument, Template
+from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -64,6 +65,8 @@ def home(request):
     u = request.user
     if u.role == u.Role.EMPLOYEE:
         return redirect("employee", pk=u.employee_id) if u.employee_id else render(request, "core/empty.html")
+    if u.can_edit_hr and not StaffUnit.objects.filter(company=scope.company_of(u)).exists():
+        return redirect("setup")
     all_emps = list(scope.employees_for(u))
     emps = [e for e in all_emps if e.status != Employee.Status.DISMISSED]
     units = list(scope.units_for(u))
@@ -203,10 +206,8 @@ def position_edit(request, pk):
     return render(request, "core/form.html", {"form": form, "title": f"{p.name} ({_('Профиль должности')})", "ok": _("Записать и закрыть"), "back_url": reverse("position", args=[unit.pk]), "wide": True})
 
 
-@login_required
-def structure(request):
-    units = list(scope.units_for(request.user))
-
+def _tree(units):
+    """Дерево подчинённости: руководитель ищется сначала в том же филиале, затем в любом."""
     def parent(c):
         if not c.reports_to_id:
             return None
@@ -214,16 +215,144 @@ def structure(request):
         same = [x for x in cands if x.branch_id == c.branch_id]
         return (same or cands or [None])[0]
 
-    kids = {}
-    roots = []
+    kids, roots = {}, []
     for c in units:
         par = parent(c)
         (kids.setdefault(par.pk, []) if par else roots).append(c)
 
     def node(u, depth=0):
-        return {"u": u, "kids": [node(c, depth + 1) for c in kids.get(u.pk, [])] if depth < 12 else []}
+        ch = [node(c, depth + 1) for c in kids.get(u.pk, [])] if depth < 12 else []
+        ch.sort(key=lambda c: (bool(c["kids"]), c["u"].branch.name, c["u"].position.name))
+        # Два верхних уровня идут в ряд, ниже — «лесенкой»: так схема не расползается в ширину
+        return {"u": u, "kids": ch, "stack": depth >= 1 and bool(ch)}
 
-    return render(request, "core/structure.html", {"tree": [node(u) for u in roots]})
+    return [node(u) for u in roots]
+
+
+@login_required
+def structure(request):
+    u = request.user
+    units = list(scope.units_for(u))
+    people = {}
+    for e in scope.employees_for(u).exclude(status=Employee.Status.DISMISSED).order_by("last_name"):
+        people.setdefault(e.unit_id, []).append(e)
+    for x in units:
+        ppl = people.get(x.pk, [])
+        x.occ = len(ppl)
+        x.vac = max(0, x.units - x.occ)
+        x.names = [f"{e.last_name} {e.first_name[:1]}." for e in ppl[:2]] if x.units <= 2 else []
+    mode = "list" if request.GET.get("view") == "list" else "chart"
+    return render(request, "core/structure.html", {"tree": _tree(units), "mode": mode, "total": sum(x.units for x in units), "vacant": sum(x.vac for x in units), "n_pos": len(units)})
+
+
+def _named(model, company, name):
+    obj = model.objects.filter(company=company, name__iexact=name).first()
+    return obj or model.objects.create(company=company, name=name)
+
+
+def _unit_form_ctx(company):
+    return {"lists": {"position": Position.objects.filter(company=company).values_list("name", flat=True), "reports_to": Position.objects.filter(company=company).values_list("name", flat=True),
+                      "branch": Branch.objects.filter(company=company).values_list("name", flat=True), "department": Department.objects.filter(company=company).values_list("name", flat=True)}}
+
+
+@login_required
+@transaction.atomic
+def unit_add(request):
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    initial = {}
+    par = scope.units_for(u).filter(pk=request.GET.get("parent") or 0).first() if (request.GET.get("parent") or "").isdigit() else None
+    if par:
+        initial = {"reports_to": par.position.name, "branch": par.branch.name, "department": par.department.name}
+    form = UnitForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        pos, br, dep = _named(Position, company, d["position"]), _named(Branch, company, d["branch"]), _named(Department, company, d["department"])
+        if StaffUnit.objects.filter(company=company, branch=br, department=dep, position=pos).exists():
+            form.add_error("position", _("Такая должность в этом филиале и подразделении уже есть. Откройте её и измените число единиц."))
+        else:
+            boss = _named(Position, company, d["reports_to"]) if d["reports_to"] else None
+            unit = StaffUnit.objects.create(company=company, branch=br, department=dep, position=pos, units=d["units"], reports_to=boss)
+            AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Добавлена должность, единиц: %(n)s") % {"n": unit.units})
+            messages.success(request, _("Должность добавлена"))
+            return redirect("structure")
+    return render(request, "core/form.html", {"form": form, "title": _("Новая должность в структуре"), "sub": _("Подчиняется: %(p)s") % {"p": par.position} if par else "", "ok": _("Записать и закрыть"), "back_url": reverse("structure"), **_unit_form_ctx(company)})
+
+
+@login_required
+@transaction.atomic
+def unit_edit(request, pk):
+    u = request.user
+    scope.require_hr(u)
+    unit = get_object_or_404(scope.units_for(u), pk=pk)
+    company = unit.company
+    form = UnitForm(request.POST or None, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "reports_to": unit.reports_to.name if unit.reports_to else ""})
+    for k in ("position", "branch", "department"):
+        form.fields[k].disabled = True
+        form.fields[k].help_text = ""
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        if d["units"] < unit.occupied:
+            form.add_error("units", _("Занято %(n)s. Сначала переведите или увольте сотрудников, затем уменьшайте число единиц.") % {"n": unit.occupied})
+        else:
+            unit.units = d["units"]
+            unit.reports_to = _named(Position, company, d["reports_to"]) if d["reports_to"] else None
+            unit.save()
+            AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Изменено: единиц %(n)s") % {"n": unit.units})
+            messages.success(request, _("Записано"))
+            return redirect("structure")
+    return render(request, "core/form.html", {"form": form, "title": _("Должность в структуре"), "sub": str(unit), "ok": _("Записать и закрыть"), "back_url": reverse("structure"), "delete_url": reverse("unit_delete", args=[unit.pk]), **_unit_form_ctx(company)})
+
+
+@login_required
+def unit_delete(request, pk):
+    from django.db.models import ProtectedError
+    u = request.user
+    scope.require_hr(u)
+    unit = get_object_or_404(scope.units_for(u), pk=pk)
+    if request.method == "POST":
+        name = str(unit)
+        try:
+            with transaction.atomic():
+                unit.delete()
+        except ProtectedError:
+            messages.error(request, _("Удалить нельзя: по этой должности есть сотрудники или кадровые документы. История должна сохраняться."))
+            return redirect("unit_edit", pk=pk)
+        AuditLog.objects.create(company=u.company, user=u, action="staff", target=name, details=_("Должность удалена из структуры"))
+        messages.success(request, _("Должность удалена из структуры"))
+        return redirect("structure")
+    return render(request, "core/confirm.html", {"title": _("Удалить должность из структуры?"), "text": str(unit), "note": _("Удалить можно только должность, по которой не было ни сотрудников, ни документов."), "back_url": reverse("unit_edit", args=[unit.pk])})
+
+
+@login_required
+@transaction.atomic
+def setup(request):
+    """Мастер настройки: три вопроса, и готова структура со штатным расписанием."""
+    from . import setup_plans as sp
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    locked = Employee.objects.filter(company=company).exists()
+    has = StaffUnit.objects.filter(company=company).exists()
+    form = SetupForm(request.POST or None, initial={"company": company.name})
+    if request.method == "POST" and not locked and form.is_valid():
+        d = form.cleaned_data
+        StaffUnit.objects.filter(company=company).delete()
+        for m in (Position, Department, Branch):
+            m.objects.filter(company=company).delete()
+        company.name = d["company"]
+        company.save(update_fields=["name"])
+        n = 0
+        for bname, rows in [(sp.OFFICE, sp.head_office(d["kind"], d["warehouse"]))] + [(b, sp.branch(d["kind"], d["per_branch"])) for b in d["branches"]]:
+            br = _named(Branch, company, bname)
+            for dep, pos, units, boss in rows:
+                StaffUnit.objects.create(company=company, branch=br, department=_named(Department, company, dep), position=_named(Position, company, pos), units=units, reports_to=_named(Position, company, boss) if boss else None)
+                n += units
+        AuditLog.objects.create(company=company, user=u, action="setup", target=company.name, details=_("Создана структура: штатных единиц %(n)s") % {"n": n})
+        messages.success(request, _("Структура готова: штатных единиц %(n)s. Проверьте схему и поправьте под себя.") % {"n": n})
+        return redirect("structure")
+    return render(request, "core/setup.html", {"form": form, "locked": locked, "has": has})
 
 
 def _docs_with_counts(user):

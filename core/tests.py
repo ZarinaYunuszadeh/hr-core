@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("unit_add", []), ("setup", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -385,3 +385,78 @@ class Templates(TestCase):
         self.assertNotIn("Спросить", html)
         self.assertIn("Ariza", html)
         self.assertIn(reverse("assistant"), html)
+
+
+class OrgAndSetup(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=2)
+        self.client.force_login(self.hra)
+
+    def test_chart_shows_boxes_and_vacancies(self):
+        hire(self.a, self.ua, self.hra, name="AlfaXodim")
+        html = self.client.get(reverse("structure")).content.decode()
+        self.assertIn('class="org"', html)
+        self.assertIn("1 из 2 · вакансий 1", html)
+        self.assertIn("AlfaXodim A.", html)
+        self.assertIn('class="tree"', self.client.get(reverse("structure") + "?view=list").content.decode())
+
+    def test_add_subordinate_and_edit_units(self):
+        r = self.client.get(reverse("unit_add") + f"?parent={self.ua.pk}")
+        self.assertIn('value="Sotuvchi"', r.content.decode())
+        r = self.client.post(reverse("unit_add"), {"position": "Stajyor", "branch": "filial 1", "department": "Savdo", "units": 3, "reports_to": "Sotuvchi"})
+        self.assertRedirects(r, reverse("structure"))
+        unit = StaffUnit.objects.get(company=self.a, position__name="Stajyor")
+        self.assertEqual((unit.branch, unit.units, unit.reports_to), (self.ua.branch, 3, self.ua.position))
+        self.assertEqual(Branch.objects.filter(company=self.a).count(), 2)
+        self.assertEqual(self.client.post(reverse("unit_add"), {"position": "stajyor", "branch": "Filial 1", "department": "Savdo", "units": 1}).status_code, 200)
+        e1, e2 = hire(self.a, unit, self.hra, name="B1"), hire(self.a, unit, self.hra, name="B2")
+        r = self.client.post(reverse("unit_edit", args=[unit.pk]), {"units": 1, "reports_to": "Sotuvchi"})
+        self.assertEqual(r.status_code, 200)
+        self.client.post(reverse("unit_edit", args=[unit.pk]), {"units": 5, "reports_to": ""})
+        unit.refresh_from_db()
+        self.assertEqual((unit.units, unit.reports_to), (5, None))
+
+    def test_delete_only_unused_unit(self):
+        hire(self.a, self.ua, self.hra)
+        self.client.post(reverse("unit_delete", args=[self.ua.pk]))
+        self.assertTrue(StaffUnit.objects.filter(pk=self.ua.pk).exists())
+        self.client.post(reverse("unit_delete", args=[self.ua2.pk]))
+        self.assertFalse(StaffUnit.objects.filter(pk=self.ua2.pk).exists())
+
+    def test_structure_changes_are_hr_only_and_scoped(self):
+        for name, args in (("unit_edit", [self.ub.pk]), ("unit_delete", [self.ub.pk])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 404)
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        for name, args in (("unit_add", []), ("unit_edit", [self.ua.pk]), ("unit_delete", [self.ua.pk]), ("setup", [])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
+
+    def test_setup_builds_structure_for_empty_company(self):
+        r = self.client.post(reverse("setup"), {"company": "Yangi Do'kon", "kind": "retail", "branches": "Markaz\nChorsu\nMarkaz", "per_branch": 10, "warehouse": "on"})
+        self.assertRedirects(r, reverse("structure"))
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.name, "Yangi Do'kon")
+        self.assertEqual(sorted(Branch.objects.filter(company=self.a).values_list("name", flat=True)), ["Chorsu", "Markaz", "Главный офис"])
+        units = StaffUnit.objects.filter(company=self.a)
+        self.assertEqual(sum(u.units for u in units.filter(branch__name="Markaz")), 10)
+        self.assertEqual(units.get(branch__name="Chorsu", position__name="Кассир").reports_to.name, "Старший кассир")
+        self.assertTrue(units.filter(position__name="Кладовщик").exists())
+        self.assertEqual(StaffUnit.objects.filter(company=self.b).count(), 2)
+        html = self.client.get(reverse("structure")).content.decode()
+        self.assertEqual(html.count("Управляющий магазином</a>"), 2)
+
+    def test_setup_locked_when_employees_exist(self):
+        hire(self.a, self.ua, self.hra)
+        self.client.post(reverse("setup"), {"company": "X", "kind": "office", "branches": "A", "per_branch": 5})
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.name, "Alfa")
+        self.assertTrue(StaffUnit.objects.filter(pk=self.ua.pk).exists())
+        self.assertIn("мастер отключён", self.client.get(reverse("setup")).content.decode())
+
+    def test_empty_company_lands_on_setup(self):
+        c = Company.objects.create(name="Bo'sh", slug="bosh")
+        hr = User.objects.create_user("bosh_hr", password="x", company=c, role=User.Role.HR)
+        self.client.force_login(hr)
+        self.assertRedirects(self.client.get(reverse("home")), reverse("setup"))
+        self.assertEqual(self.client.get(reverse("structure")).status_code, 200)

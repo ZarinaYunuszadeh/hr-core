@@ -70,4 +70,13 @@ class Command(BaseCommand):
         for u in User.objects.filter(username__in=[f"{slug}_hr", f"{slug}_manager"]):
             u.set_password(password)
             u.save(update_fields=["password"])
+        # Пустая компания для знакомства с мастером «Быстрый старт»
+        if slug == "demo":
+            c2, _ = Company.objects.get_or_create(slug="start", defaults={"name": "Новая компания"})
+            su = User.objects.filter(username="start_hr").first() or User.objects.create_user("start_hr", password=password, company=c2, role=User.Role.HR, first_name="HR", last_name="менеджер")
+            su.set_password(password)
+            su.save(update_fields=["password"])
+            if not Template.objects.filter(company=c2).exists():
+                for title, cat, body in TEMPLATES:
+                    Template.objects.create(company=c2, title=title, category=cat, body=body)
         self.stdout.write(f"{c.name}: {Employee.objects.filter(company=c).count()} сотрудников; логины: {slug}_hr, {slug}_manager")
