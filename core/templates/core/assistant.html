@@ -1,0 +1,10 @@
+{% extends "core/base.html" %}{% block body %}
+<h1>AI-помощник</h1><p class="sub">Вопросы по сотрудникам, штату, документам и кадровой работе</p>
+<form class="ask" method="post" id="askf">{% csrf_token %}<input type="text" name="q" id="askq" value="{{ question }}" placeholder="Спросите: «У кого сейчас испытательный срок?»" aria-label="Вопрос к AI-помощнику"><button class="btn p">Спросить</button></form>
+<div class="chips">
+<button type="button" data-q="У кого сейчас испытательный срок?">У кого сейчас испытательный срок?</button><button type="button" data-q="Сколько вакантных единиц и где?">Сколько вакантных единиц и где?</button><button type="button" data-q="Какой максимальный испытательный срок?">Какой максимальный испытательный срок?</button><button type="button" data-q="Как провести exit-интервью?">Как провести exit-интервью?</button></div>
+{% if error %}<div class="msg" role="alert">{{ error }}</div>{% endif %}
+{% if reply %}<div><span class="q">{{ question }}</span></div><div class="a">{{ reply }}</div>{% endif %}
+{% if not ai_on and not error %}<p class="mut">AI-помощник ещё не подключён. Раздел в разработке.</p>{% endif %}
+<script>document.querySelectorAll('[data-q]').forEach(function(b){b.addEventListener('click',function(){document.getElementById('askq').value=b.getAttribute('data-q');document.getElementById('askf').submit()})})</script>
+{% endblock %}

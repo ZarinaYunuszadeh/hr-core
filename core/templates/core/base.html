@@ -54,6 +54,7 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 .tree,.tree ul{list-style:none;margin:0;padding:0}.tree ul{margin-left:16px;border-left:1px dotted #AAA;padding-left:12px}.tree li{padding:3px 0}.tree small{color:#777;margin-left:6px}
 .rpt{border:1px solid #C8C8C8;padding:10px}.rh{font-size:15px;font-weight:bold;margin:0 0 8px}.g1 td{background:#D5E5D8;font-weight:bold}.g2 td{background:#EAF2EC;font-weight:bold;padding-left:20px}td.in2{padding-left:34px}
 .hb{display:grid;grid-template-columns:minmax(90px,200px) 1fr 40px;gap:10px;align-items:center;padding:4px 0}.hb div{background:#EEE;height:12px}.hb i{display:block;height:100%;background:#F2C230}.hb b{text-align:right;font-weight:normal}
+.flds code{display:inline-block;background:#FFF9D6;border:1px solid #E9D676;border-radius:3px;padding:1px 6px;margin:0 4px 6px 0;font:12px Consolas,monospace}
 @media print{.sys,.secs,.fn,.ac,.fb{display:none !important}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
@@ -79,8 +80,9 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 {% if k == 'time' %}<div class="subs"><a href="#" class="cur">Табель и графики</a></div>{% endif %}
 <a href="{% url 'planned' 'payroll' %}" class="{% if k == 'payroll' %}on{% endif %}"><i aria-hidden="true">∑</i>Зарплата</a>
 {% if k == 'payroll' %}<div class="subs"><a href="#" class="cur">Начисление зарплаты</a></div>{% endif %}
-<a href="{% url 'workplace' %}" class="{% if n in 'workplace archive' %}on{% endif %}"><i aria-hidden="true">▣</i>Документы</a>
-{% if n in 'workplace archive' %}<div class="subs"><a href="{% url 'workplace' %}" class="{% if n == 'workplace' %}cur{% endif %}">Рабочее место</a><a href="{% url 'archive' %}" class="{% if n == 'archive' %}cur{% endif %}">Архив файлов</a></div>{% endif %}
+{% with dn='workplace archive tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}<a href="{% url 'workplace' %}" class="{% if n in dn %}on{% endif %}"><i aria-hidden="true">▣</i>Документы</a>
+{% if n in dn %}<div class="subs"><a href="{% url 'workplace' %}" class="{% if n == 'workplace' %}cur{% endif %}">Рабочее место</a><a href="{% url 'tpls' %}" class="{% if n in 'tpls tpl_upload tpl_new tpl_edit tpl_fill tpl_delete' %}cur{% endif %}">Шаблоны</a><a href="{% url 'archive' %}" class="{% if n == 'archive' %}cur{% endif %}">Архив файлов</a></div>{% endif %}{% endwith %}
+<a href="{% url 'assistant' %}" class="{% if n == 'assistant' %}on{% endif %}"><i aria-hidden="true">✦</i>AI-помощник</a>
 <a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><i aria-hidden="true">▤</i>Отчёты</a>
 {% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">Штатные сотрудники</a></div>{% endif %}
 {% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n == 'audit' %}on{% endif %}"><i aria-hidden="true">⚙</i>Администрирование</a>

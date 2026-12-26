@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -261,7 +261,7 @@ class Assistant(TestCase):
         with mock.patch.dict("os.environ", {}, clear=False):
             import os
             os.environ.pop("ANTHROPIC_API_KEY", None)
-            html = self.client.post(reverse("workplace"), {"q": "Salom"}).content.decode()
+            html = self.client.post(reverse("assistant"), {"q": "Salom"}).content.decode()
         self.assertIn("не подключён", html)
 
     def test_context_is_scoped_and_has_no_phone(self):
@@ -272,13 +272,116 @@ class Assistant(TestCase):
 
     def test_answer_shown_and_logged(self):
         with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "k"}), mock.patch("core.ai.call_api", return_value="Javob [Из программы]") as m:
-            html = self.client.post(reverse("workplace"), {"q": "Kim sinovda?"}).content.decode()
+            html = self.client.post(reverse("assistant"), {"q": "Kim sinovda?"}).content.decode()
         self.assertIn("Javob [Из программы]", html)
         self.assertIn("AlfaXodim", m.call_args[0][0])
         self.assertTrue(AuditLog.objects.filter(action="ai", company=self.a).exists())
 
     def test_api_failure_is_friendly(self):
         with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "k"}), mock.patch("core.ai.call_api", side_effect=OSError("down")):
-            r = self.client.post(reverse("workplace"), {"q": "Salom"})
+            r = self.client.post(reverse("assistant"), {"q": "Salom"})
         self.assertEqual(r.status_code, 200)
         self.assertIn("не отвечает", r.content.decode())
+
+
+import io
+import zipfile
+from . import docfill
+from .models import Template
+
+
+def make_docx(body_xml):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", '<w:document xmlns:w="x"><w:body>' + body_xml + "</w:body></w:document>")
+    return b.getvalue()
+
+
+class Templates(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=3)
+        self.ea = hire(self.a, self.ua, self.hra, name="AlfaXodim")
+        self.ea2 = hire(self.a, self.ua2, self.hra, name="AlfaIkkinchi")
+        self.eb = hire(self.b, self.ub, self.hrb, name="BetaXodim")
+        self.client.force_login(self.hra)
+        self.t = Template.objects.create(company=self.a, title="Ariza", category="application", body="> от {ФИО}\n# ЗАЯВЛЕНИЕ\nДолжность: {должность}, принят {Дата приема}. Тел: {Телефон}. {Неизвестно}")
+
+    def test_fill_text_fields(self):
+        v = docfill.values_for(self.a, self.ea, date(2026, 12, 26), "7")
+        out = docfill.fill_text("{ФИО}|{ дата приема }|{Дата}|{Номер}|{Телефон}|{Чужое}", v)
+        self.assertEqual(out, f"{self.ea.full_name}|01.12.2026|26.12.2026|7|{docfill.BLANK}|{{Чужое}}")
+
+    def test_create_text_document_for_print(self):
+        html = self.client.post(reverse("tpl_fill", args=[self.t.pk]), {"employee": self.ea.pk, "date": "2026-12-26"}).content.decode()
+        for part in ("AlfaXodim", "Sotuvchi", "01.12.2026", "<h1>ЗАЯВЛЕНИЕ</h1>", "window.print()", "{Неизвестно}"):
+            self.assertIn(part, html)
+        self.assertTrue(AuditLog.objects.filter(action="create_doc", company=self.a).exists())
+        blank = self.client.post(reverse("tpl_fill", args=[self.t.pk]), {}).content.decode()
+        self.assertIn("от " + docfill.BLANK, blank)
+
+    def test_text_template_escapes_html(self):
+        self.t.body = "<script>alert(1)</script> {ФИО}"
+        self.t.save()
+        html = self.client.post(reverse("tpl_fill", args=[self.t.pk]), {"employee": self.ea.pk}).content.decode()
+        self.assertNotIn("<script>alert", html)
+
+    def test_docx_filled_even_when_field_split_between_runs(self):
+        xml = '<w:p><w:r><w:t>Принять {Ф</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ИО} на </w:t></w:r><w:r><w:t xml:space="preserve">{Должность} &amp; Ко</w:t></w:r></w:p><w:p><w:pPr/><w:r><w:t>Без полей</w:t></w:r><w:r><w:tab/></w:r></w:p>'
+        r = self.client.post(reverse("tpl_upload"), {"title": "Buyruq", "category": "order", "file": SimpleUploadedFile("buyruq.docx", make_docx(xml))})
+        self.assertRedirects(r, reverse("tpls"))
+        t = Template.objects.get(title="Buyruq")
+        r = self.client.post(reverse("tpl_fill", args=[t.pk]), {"employee": self.ea.pk})
+        self.assertIn("attachment", r["Content-Disposition"])
+        doc = zipfile.ZipFile(io.BytesIO(r.content)).read("word/document.xml").decode()
+        self.assertIn(f"Принять {self.ea.full_name} на Sotuvchi &amp; Ко", doc)
+        self.assertIn("<w:t>Без полей</w:t>", doc)
+        self.assertIn("<w:tab/>", doc)
+        self.assertEqual(zipfile.ZipFile(io.BytesIO(r.content)).read("[Content_Types].xml"), b"<Types/>")
+
+    def test_pdf_template_opens_as_is(self):
+        self.client.post(reverse("tpl_upload"), {"title": "Blank", "category": "other", "file": SimpleUploadedFile("blank.pdf", b"%PDF-1.4 x")})
+        t = Template.objects.get(title="Blank")
+        self.assertRedirects(self.client.get(reverse("tpl_fill", args=[t.pk])), reverse("tpl_file", args=[t.pk]), fetch_redirect_response=False)
+        r = self.client.get(reverse("tpl_file", args=[t.pk]))
+        self.assertEqual((r.content, r["X-Content-Type-Options"]), (b"%PDF-1.4 x", "nosniff"))
+        self.assertIn("inline", r["Content-Disposition"])
+        self.assertEqual(self.client.post(reverse("tpl_upload"), {"title": "Bad", "category": "other", "file": SimpleUploadedFile("x.exe", b"MZ")}).status_code, 200)
+        self.assertFalse(Template.objects.filter(title="Bad").exists())
+
+    def test_isolation_between_companies(self):
+        self.client.force_login(self.hrb)
+        self.assertNotIn("Ariza", self.client.get(reverse("tpls")).content.decode())
+        for name in ("tpl_fill", "tpl_edit", "tpl_delete"):
+            self.assertEqual(self.client.get(reverse(name, args=[self.t.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("tpl_delete", args=[self.t.pk])).status_code, 404)
+        self.client.force_login(self.hra)
+        r = self.client.post(reverse("tpl_fill", args=[self.t.pk]), {"employee": self.eb.pk})
+        self.assertNotIn("BetaXodim", r.content.decode())
+
+    def test_manager_reads_but_cannot_change(self):
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        self.assertIn("Ariza", self.client.get(reverse("tpls")).content.decode())
+        self.assertIn("AlfaXodim", self.client.post(reverse("tpl_fill", args=[self.t.pk]), {"employee": self.ea.pk}).content.decode())
+        self.assertNotIn("AlfaIkkinchi", self.client.post(reverse("tpl_fill", args=[self.t.pk]), {"employee": self.ea2.pk}).content.decode())
+        for name, args in (("tpl_upload", []), ("tpl_new", []), ("tpl_edit", [self.t.pk]), ("tpl_delete", [self.t.pk])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
+
+    def test_create_edit_delete(self):
+        self.client.post(reverse("tpl_new"), {"title": "Yangi", "category": "reference", "body": "Matn {ФИО}"})
+        t = Template.objects.get(title="Yangi")
+        self.client.post(reverse("tpl_edit", args=[t.pk]), {"title": "Yangi 2", "category": "reference", "body": "Boshqa"})
+        t.refresh_from_db()
+        self.assertEqual((t.title, t.body), ("Yangi 2", "Boshqa"))
+        self.assertEqual(self.client.get(reverse("tpl_delete", args=[t.pk])).status_code, 200)
+        self.assertTrue(Template.objects.filter(pk=t.pk).exists())
+        self.client.post(reverse("tpl_delete", args=[t.pk]))
+        self.assertFalse(Template.objects.filter(pk=t.pk).exists())
+
+    def test_workplace_has_no_ai_and_menu_has_assistant(self):
+        html = self.client.get(reverse("workplace")).content.decode()
+        self.assertNotIn("Спросить", html)
+        self.assertIn("Ariza", html)
+        self.assertIn(reverse("assistant"), html)

@@ -1,21 +1,16 @@
 {% extends "core/base.html" %}{% block body %}
-<h1>Документы</h1><p class="sub">Спросите помощника, распечатайте форму или откройте файл</p>
-<form class="ask" method="post" id="askf">{% csrf_token %}<input type="text" name="q" id="askq" value="{{ question }}" placeholder="Спросите: «Какой максимальный испытательный срок?» или «У кого сейчас испытательный срок?»" aria-label="Вопрос к AI-помощнику"><button class="btn p">Спросить</button></form>
-<div class="chips">
-<button type="button" data-q="У кого сейчас испытательный срок?">У кого сейчас испытательный срок?</button><button type="button" data-q="Сколько вакантных единиц и где?">Сколько вакантных единиц и где?</button><button type="button" data-q="Какой максимальный испытательный срок?">Какой максимальный испытательный срок?</button><button type="button" data-q="Как провести exit-интервью?">Как провести exit-интервью?</button></div>
-{% if error %}<div class="msg" role="alert">{{ error }}</div>{% endif %}
-{% if reply %}<div><span class="q">{{ question }}</span></div><div class="a">{{ reply }}</div>{% endif %}
-{% if not ai_on and not error %}<p class="mut" style="margin:-4px 0 14px">AI-помощник ещё не подключён. Остальное на этой странице уже работает.</p>{% endif %}
+<h1>Документы</h1><p class="sub">Создайте документ, распечатайте шаблон или откройте файл</p>
 <div class="grid">
-<div class="grp"><h3>Создать и распечатать</h3><div class="tpl">
+<div class="grp"><h3>Создать документ</h3><div class="tpl">
 <div><b><a href="{% url 'hire' %}">Приём на работу</a></b><small>Документ, приказ и заявление</small></div>
 <div><b><a href="{% url 'employees' %}">Кадровый перевод</a></b><small>Откройте карточку сотрудника</small></div>
 <div><b><a href="{% url 'employees' %}">Увольнение</a></b><small>Откройте карточку сотрудника</small></div>
-<div><b><a href="{% url 'staff' %}">Профиль должности</a></b><small>Из штатного расписания</small></div></div></div>
-<div class="grp"><h3>Последние файлы</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b>{{ a.uploaded_at|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">Файлов пока нет. Откройте документ и приложите подписанный приказ.</p>{% endfor %}</div>
+<div><b><a href="{% url 'tpls' %}">Документ из шаблона</a></b><small>Заявления, справки, бланки</small></div></div></div>
+<div class="grp"><h3>Шаблоны</h3>{% for t in tpls %}<div class="kv"><span>{% if t.fillable %}<a href="{% url 'tpl_fill' t.pk %}">{{ t.title }}</a>{% else %}<a href="{% url 'tpl_file' t.pk %}" target="_blank" rel="noopener">{{ t.title }}</a>{% endif %}</span><b>{{ t.ext }}</b></div>{% empty %}<p class="mut">Шаблонов пока нет.</p>{% endfor %}
+<p style="margin-top:8px"><a href="{% url 'tpls' %}">Все шаблоны</a>{% if request.user.can_edit_hr %} · <a href="{% url 'tpl_upload' %}">Загрузить шаблон</a>{% endif %}</p></div>
 </div>
+<div class="grp" style="margin-top:14px"><h3>Последние файлы</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b>{{ a.uploaded_at|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">Файлов пока нет. Откройте документ и приложите подписанный приказ.</p>{% endfor %}</div>
 <div class="grp" style="margin-top:14px"><h3>Последние документы</h3><div class="tw"><table><thead><tr><th>Дата</th><th>Номер</th><th>Вид документа</th><th>Сотрудник</th><th>Вложения</th><th>Печать</th></tr></thead><tbody>
 {% for d in docs %}<tr><td>{{ d.date|date:"d.m.Y" }}</td><td><a href="{% url 'document' d.pk %}">{{ d.number }}</a></td><td>{{ d.get_kind_display }}</td><td>{{ d.employee.full_name }}</td><td>{% if d.n_files %}<span class="st dismissed">📎 {{ d.n_files }}</span>{% else %}<span class="st nofile">нет файла</span>{% endif %}</td><td><a href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">приказ</a> · <a href="{% url 'document_print' d.pk 'application' %}" target="_blank" rel="noopener">заявление</a></td></tr>
 {% empty %}<tr><td colspan="6" class="c mut" style="padding:20px">Документов пока нет.</td></tr>{% endfor %}</tbody></table></div></div>
-<script>document.querySelectorAll('[data-q]').forEach(function(b){b.addEventListener('click',function(){document.getElementById('askq').value=b.getAttribute('data-q');document.getElementById('askf').submit()})})</script>
 {% endblock %}

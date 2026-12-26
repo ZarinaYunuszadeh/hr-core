@@ -10,8 +10,9 @@ from django.utils.translation import gettext as _
 
 from . import scope
 from . import ai
-from .forms import DismissForm, EmployeeForm, HireForm, MoveForm, PositionForm, UploadForm
-from .models import Attachment, AuditLog, Branch, Employee, HRDocument
+from . import docfill
+from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, PositionForm, TemplateTextForm, TemplateUploadForm, UploadForm
+from .models import Attachment, AuditLog, Branch, Employee, HRDocument, Template
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -285,17 +286,32 @@ def file_download(request, pk):
     a = get_object_or_404(_attachments_for(u), pk=pk)
     data = Attachment.objects.only("data").get(pk=a.pk).data
     AuditLog.objects.create(company=a.company, user=u, action="open", target=a.title)
-    r = HttpResponse(bytes(data), content_type=a.content_type)
-    inline = a.content_type in ("application/pdf", "image/jpeg", "image/png")
+    return _serve(data, a.content_type, a.filename)
+
+
+def _serve(data, content_type, filename, inline=None):
     from urllib.parse import quote
-    r["Content-Disposition"] = f"{'inline' if inline else 'attachment'}; filename*=UTF-8\'\'{quote(a.filename)}"
+    r = HttpResponse(bytes(data), content_type=content_type)
+    if inline is None:
+        inline = content_type in ("application/pdf", "image/jpeg", "image/png")
+    r["Content-Disposition"] = f"{'inline' if inline else 'attachment'}; filename*=UTF-8\'\'{quote(filename)}"
     r["X-Content-Type-Options"] = "nosniff"
     r["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:"
     return r
 
 
+def _templates_for(user):
+    return Template.objects.filter(company=scope.company_of(user)).defer("data")
+
+
 @login_required
 def workplace(request):
+    u = request.user
+    return render(request, "core/workplace.html", {"docs": _docs_with_counts(u)[:12], "files": _attachments_for(u)[:6], "tpls": _templates_for(u)[:8]})
+
+
+@login_required
+def assistant(request):
     u = request.user
     scope.company_of(u)
     question, reply, error = "", "", ""
@@ -309,8 +325,101 @@ def workplace(request):
                 AuditLog.objects.create(company=u.company, user=u, action="ai", target=_("Вопрос AI-помощнику"), details=question[:200])
             except Exception:
                 error = _("AI-помощник сейчас не отвечает. Попробуйте ещё раз через минуту.")
-    return render(request, "core/workplace.html", {"question": question, "reply": reply, "error": error, "ai_on": ai.enabled(),
-                                                   "docs": _docs_with_counts(u)[:12], "files": _attachments_for(u)[:8]})
+    return render(request, "core/assistant.html", {"question": question, "reply": reply, "error": error, "ai_on": ai.enabled()})
+
+
+@login_required
+def tpls(request):
+    qs = _templates_for(request.user)
+    q, cat = request.GET.get("q", "").strip(), request.GET.get("cat", "")
+    if q:
+        qs = qs.filter(title__icontains=q)
+    if cat in Template.Category.values:
+        qs = qs.filter(category=cat)
+    return render(request, "core/tpls.html", {"rows": qs[:300], "q": q, "cat": cat, "cats": Template.Category.choices})
+
+
+@login_required
+def tpl_upload(request):
+    u = request.user
+    scope.require_hr(u)
+    form = TemplateUploadForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        f, d = form.cleaned_data["file"], form.cleaned_data
+        t = Template.objects.create(company=scope.company_of(u), title=d["title"], category=d["category"], filename=f.name[:200], content_type=f.safe_type, size=f.size, data=f.read(), uploaded_by=u)
+        AuditLog.objects.create(company=t.company, user=u, action="template", target=t.title, details=_("Загружен файл шаблона"))
+        messages.success(request, _("Шаблон загружен"))
+        return redirect("tpls")
+    return render(request, "core/form.html", {"form": form, "title": _("Шаблон: загрузка файла"), "sub": _("PDF и картинки печатаются как есть. В файле DOCX поля в фигурных скобках заполняются данными сотрудника."),
+                                              "ok": _("Загрузить"), "back_url": reverse("tpls"), "multipart": True, "fields": docfill.FIELDS})
+
+
+@login_required
+def tpl_text(request, pk=None):
+    u = request.user
+    scope.require_hr(u)
+    t = get_object_or_404(_templates_for(u), pk=pk, filename="") if pk else None
+    form = TemplateTextForm(request.POST or None, initial={"title": t.title, "category": t.category, "body": t.body} if t else None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        if t:
+            t.title, t.category, t.body = d["title"], d["category"], d["body"]
+            t.save(update_fields=["title", "category", "body", "updated_at"])
+        else:
+            t = Template.objects.create(company=scope.company_of(u), title=d["title"], category=d["category"], body=d["body"], uploaded_by=u)
+        AuditLog.objects.create(company=t.company, user=u, action="template", target=t.title, details=_("Текст шаблона сохранён"))
+        messages.success(request, _("Шаблон сохранён"))
+        return redirect("tpls")
+    return render(request, "core/form.html", {"form": form, "title": _("Шаблон: текст") if t else _("Шаблон: создание"), "sub": _("Строка «# » в начале: заголовок по центру. Строка «> » в начале: блок справа (шапка заявления)."),
+                                              "ok": _("Записать и закрыть"), "back_url": reverse("tpls"), "fields": docfill.FIELDS})
+
+
+@login_required
+def tpl_file(request, pk):
+    u = request.user
+    t = get_object_or_404(_templates_for(u).exclude(filename=""), pk=pk)
+    return _serve(Template.objects.only("data").get(pk=t.pk).data, t.content_type, t.filename)
+
+
+@login_required
+def tpl_fill(request, pk):
+    """Создать документ из шаблона: подставить данные сотрудника и открыть для печати."""
+    u = request.user
+    t = get_object_or_404(_templates_for(u), pk=pk)
+    if not t.fillable:
+        return redirect("tpl_file", pk=t.pk)
+    emps = scope.employees_for(u).exclude(status=Employee.Status.DISMISSED).order_by("last_name", "first_name")
+    form = FillForm(request.POST if request.method == "POST" else None, employees=emps)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        e = d["employee"]
+        vals = docfill.values_for(t.company, e, d["date"], d["number"])
+        AuditLog.objects.create(company=t.company, user=u, action="create_doc", target=t.title, details=e.full_name if e else "")
+        if t.is_file:
+            try:
+                out = docfill.fill_docx(bytes(Template.objects.only("data").get(pk=t.pk).data), vals)
+            except Exception:
+                form.add_error(None, _("Не удалось заполнить файл. Проверьте, что это обычный документ Word (DOCX)."))
+            else:
+                name = t.filename.rsplit(".", 1)[0] + (f" {e.last_name}" if e else "") + ".docx"
+                return _serve(out, t.content_type, name, inline=False)
+        else:
+            return render(request, "core/tpl_print.html", {"t": t, "blocks": docfill.text_blocks(docfill.fill_text(t.body, vals))})
+    return render(request, "core/form.html", {"form": form, "title": _("Создать документ из шаблона"), "sub": t.title, "ok": _("Скачать заполненный DOCX") if t.is_file else _("Создать и открыть для печати"),
+                                              "back_url": reverse("tpls"), "newtab": not t.is_file})
+
+
+@login_required
+def tpl_delete(request, pk):
+    u = request.user
+    scope.require_hr(u)
+    t = get_object_or_404(_templates_for(u), pk=pk)
+    if request.method == "POST":
+        AuditLog.objects.create(company=t.company, user=u, action="template", target=t.title, details=_("Шаблон удалён"))
+        t.delete()
+        messages.success(request, _("Шаблон удалён"))
+        return redirect("tpls")
+    return render(request, "core/confirm.html", {"title": _("Удалить шаблон?"), "text": t.title, "note": _("Шаблон удаляется безвозвратно. Уже распечатанные документы и файлы архива не затрагиваются."), "back_url": reverse("tpls")})
 
 
 @login_required

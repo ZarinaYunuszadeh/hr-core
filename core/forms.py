@@ -76,3 +76,41 @@ class UploadForm(forms.Form):
             raise forms.ValidationError(_("Файл больше 5 МБ. Уменьшите размер или разделите на части."))
         f.safe_type = Attachment.TYPES[ext]
         return f
+
+
+class TemplateUploadForm(UploadForm):
+    category = forms.ChoiceField(label=_("Раздел"), choices=[])
+    field_order = ["title", "category", "file"]
+
+    def __init__(self, *a, **kw):
+        from .models import Template
+        super().__init__(*a, **kw)
+        self.fields["category"].choices = Template.Category.choices
+        self.fields["title"].label = _("Название шаблона")
+        self.fields["title"].required = True
+
+
+class TemplateTextForm(forms.Form):
+    title = forms.CharField(label=_("Название шаблона"), max_length=200)
+    category = forms.ChoiceField(label=_("Раздел"), choices=[])
+    body = forms.CharField(label=_("Текст шаблона"), max_length=20000, widget=forms.Textarea(attrs={"rows": 18}))
+
+    def __init__(self, *a, **kw):
+        from .models import Template
+        super().__init__(*a, **kw)
+        self.fields["category"].choices = Template.Category.choices
+
+
+class EmployeeChoice(forms.ModelChoiceField):
+    def label_from_instance(self, e):
+        return f"{e.full_name} — {e.unit.position if e.unit else '—'}"
+
+
+class FillForm(forms.Form):
+    employee = EmployeeChoice(label=_("Сотрудник"), queryset=None, required=False, empty_label=_("Без сотрудника (пустой бланк)"))
+    date = forms.DateField(label=_("Дата документа"), initial=timezone.localdate, required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    number = forms.CharField(label=_("Номер документа"), max_length=30, required=False)
+
+    def __init__(self, *a, employees, **kw):
+        super().__init__(*a, **kw)
+        self.fields["employee"].queryset = employees

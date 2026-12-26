@@ -256,3 +256,44 @@ class Attachment(CompanyOwned):
     @property
     def ext(self):
         return self.filename.rsplit(".", 1)[-1].upper() if "." in self.filename else ""
+
+
+class Template(CompanyOwned):
+    """Шаблон документа: загруженный файл (бланк) или текст с полями в фигурных скобках."""
+
+    class Category(models.TextChoices):
+        ORDER = "order", _("Приказы")
+        APPLICATION = "application", _("Заявления")
+        CONTRACT = "contract", _("Договоры")
+        INSTRUCTION = "instruction", _("Инструкции и положения")
+        REFERENCE = "reference", _("Справки и акты")
+        OTHER = "other", _("Прочее")
+
+    title = models.CharField(_("Название"), max_length=200)
+    category = models.CharField(_("Раздел"), max_length=20, choices=Category.choices, default=Category.OTHER)
+    body = models.TextField(_("Текст шаблона"), blank=True)
+    filename = models.CharField(max_length=200, blank=True)
+    content_type = models.CharField(max_length=100, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    data = models.BinaryField(null=True, blank=True)
+    uploaded_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "title"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_file(self):
+        return bool(self.filename)
+
+    @property
+    def ext(self):
+        return self.filename.rsplit(".", 1)[-1].upper() if "." in self.filename else _("Текст")
+
+    @property
+    def fillable(self):
+        """Можно ли подставить данные сотрудника: текст и DOCX да, PDF и картинки нет."""
+        return not self.is_file or self.filename.lower().endswith(".docx")
