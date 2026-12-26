@@ -223,8 +223,8 @@ def _tree(units):
     def node(u, depth=0):
         ch = [node(c, depth + 1) for c in kids.get(u.pk, [])] if depth < 12 else []
         ch.sort(key=lambda c: (bool(c["kids"]), c["u"].branch.name, c["u"].position.name))
-        # Два верхних уровня идут в ряд, ниже — «лесенкой»: так схема не расползается в ширину
-        return {"u": u, "kids": ch, "stack": depth >= 1 and bool(ch)}
+        # Подчинённые одного руководителя всегда стоят в один ряд: так видно, что они равны между собой
+        return {"u": u, "kids": ch, "stack": False}
 
     return [node(u) for u in roots]
 
