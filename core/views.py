@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from . import scope
-from .forms import DismissForm, EmployeeForm, HireForm, MoveForm
+from .forms import DismissForm, EmployeeForm, HireForm, MoveForm, PositionForm
 from .models import AuditLog, Branch, Employee, HRDocument
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
@@ -111,6 +111,10 @@ def home(request):
     return render(request, "core/home.html", ctx)
 
 
+SORTS = {"name": ["last_name", "first_name"], "no": ["personnel_no"], "pos": ["unit__position__name", "last_name"], "branch": ["unit__branch__name", "last_name"], "dep": ["unit__department__name", "last_name"], "hired": ["hired_on"], "status": ["status", "last_name"]}
+COLS = [("name", "Сотрудник"), ("no", "Табельный номер"), ("pos", "Должность"), ("branch", "Филиал"), ("dep", "Подразделение"), ("hired", "Дата приёма"), ("status", "Состояние")]
+
+
 @login_required
 def employees(request):
     u = request.user
@@ -121,14 +125,23 @@ def employees(request):
     if branch.isdigit():
         qs = qs.filter(unit__branch_id=branch)
     qs = qs.filter(status=status) if status else qs.exclude(status=Employee.Status.DISMISSED)
-    return render(request, "core/employees.html", {"rows": qs, "q": q, "branch": branch, "status": status,
+    sort, direction = request.GET.get("sort", "name"), request.GET.get("dir", "asc")
+    fields = SORTS.get(sort, SORTS["name"])
+    qs = qs.order_by(*[("-" if direction == "desc" else "") + f for f in fields])
+    base = request.GET.copy()
+    base.pop("sort", None)
+    base.pop("dir", None)
+    cols = [{"key": k, "label": l, "on": k == sort, "desc": k == sort and direction == "desc",
+             "url": "?" + "&".join(filter(None, [base.urlencode(), f"sort={k}", "dir=desc" if k == sort and direction != "desc" else "dir=asc"]))} for k, l in COLS]
+    return render(request, "core/employees.html", {"rows": qs, "q": q, "branch": branch, "status": status, "cols": cols, "sort": sort, "dir": direction,
                                                    "branches": Branch.objects.filter(company=scope.company_of(u)), "statuses": Employee.Status.choices})
 
 
 @login_required
 def employee(request, pk):
     e = get_object_or_404(scope.employees_for(request.user), pk=pk)
-    return render(request, "core/employee.html", {"e": e, "docs": e.documents.filter(posted=True).select_related("to_unit__position", "to_unit__branch", "from_unit__position", "from_unit__branch")})
+    tab = request.GET.get("tab", "main")
+    return render(request, "core/employee.html", {"e": e, "tab": tab if tab in ("main", "hist") else "main", "docs": e.documents.filter(posted=True).select_related("to_unit__position", "to_unit__branch", "from_unit__position", "from_unit__branch")})
 
 
 @login_required
@@ -148,8 +161,44 @@ def employee_edit(request, pk):
 
 @login_required
 def staff(request):
-    units = list(scope.units_for(request.user))
-    return render(request, "core/staff.html", {"rows": units, "t_units": sum(x.units for x in units), "t_occ": sum(x.occupied for x in units), "t_vac": sum(x.vacant for x in units)})
+    u = request.user
+    units = scope.units_for(u)
+    branch = request.GET.get("branch", "")
+    if branch.isdigit():
+        units = units.filter(branch_id=branch)
+    units = list(units)
+    return render(request, "core/staff.html", {"rows": units, "branch": branch, "branches": Branch.objects.filter(company=scope.company_of(u)),
+                                               "t_units": sum(x.units for x in units), "t_occ": sum(x.occupied for x in units), "t_vac": sum(x.vacant for x in units)})
+
+
+def _lines(text):
+    return [x.strip() for x in text.splitlines() if x.strip()]
+
+
+@login_required
+def position(request, pk):
+    u = request.user
+    unit = get_object_or_404(scope.units_for(u), pk=pk)
+    p = unit.position
+    subs = sorted({x.position.name for x in scope.units_for(u) if x.reports_to_id == p.pk})
+    people = scope.employees_for(u).filter(unit=unit).exclude(status=Employee.Status.DISMISSED)
+    return render(request, "core/position.html", {"unit": unit, "p": p, "subs": subs, "people": people, "duties": _lines(p.duties), "reqs": _lines(p.requirements)})
+
+
+@login_required
+def position_edit(request, pk):
+    u = request.user
+    scope.require_hr(u)
+    unit = get_object_or_404(scope.units_for(u), pk=pk)
+    p = unit.position
+    form = PositionForm(request.POST or None, initial={"purpose": p.purpose, "duties": p.duties, "requirements": p.requirements})
+    if request.method == "POST" and form.is_valid():
+        p.purpose, p.duties, p.requirements = (form.cleaned_data[k] for k in ("purpose", "duties", "requirements"))
+        p.save()
+        AuditLog.objects.create(company=p.company, user=u, action="edit", target=p.name, details=_("Изменён профиль должности"))
+        messages.success(request, _("Записано"))
+        return redirect("position", pk=unit.pk)
+    return render(request, "core/form.html", {"form": form, "title": f"{p.name} ({_('Профиль должности')})", "ok": _("Записать и закрыть"), "back_url": reverse("position", args=[unit.pk]), "wide": True})
 
 
 @login_required

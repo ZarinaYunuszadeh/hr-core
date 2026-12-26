@@ -38,6 +38,8 @@ th{background:#F2F2F2;font-weight:normal;color:#555;text-align:left;padding:5px 
 td{padding:5px 8px;border:1px solid #E4E4E4;vertical-align:middle}tbody tr:hover{background:#FFFBE0}tfoot td{font-weight:bold;background:#F7F7F7;border-top:1px solid #BDBDBD}
 .r{text-align:right;white-space:nowrap}.c{text-align:center}
 .st{display:inline-block;padding:1px 7px;border-radius:3px;font-size:12px;white-space:nowrap}.active,.ok{background:#E3F3EA;color:#17603C}.probation,.vac{background:#FFF0B8;color:#6B4A00}.dismissed{background:#EEE;color:#555}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid #C8C8C8;margin:0 0 14px}.tabs a{border-bottom:3px solid transparent;padding:7px 14px;min-height:32px;margin-bottom:-1px}.tabs a:hover{text-decoration:none;background:#F7F7F7}.tabs a.on{color:#222;font-weight:bold;border-bottom-color:#E0B800}
+th a{color:#555;display:block}th a.on{color:#222;font-weight:bold}form.f textarea{flex:1 1 320px;max-width:640px;padding:6px;border:1px solid #A9A9A9;border-radius:2px;font:inherit}
 .kv{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px dotted #DADADA}.kv span{color:#555}.kv b{font-weight:normal;color:#111;text-align:right}
 .mut{color:#777;font-size:12px}.note{margin:10px 0 0;color:#777;font-size:12px;max-width:920px}
 .msg{background:#FFFBE0;border:1px solid #E0C84A;padding:8px 12px;margin-bottom:10px}.errorlist{color:#B00020;list-style:none;padding:0;margin:2px 0}
@@ -56,12 +58,12 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">Выход</button></form></div>
 <div class="wrap"><nav class="secs" aria-label="Разделы">
 <a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><i aria-hidden="true">⌂</i>Главное</a>
-{% with hr='employees employee employee_edit hire move dismiss staff structure documents' %}
+{% with hr='employees employee employee_edit hire move dismiss staff position position_edit structure documents' %}
 <a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><i aria-hidden="true">☰</i>Кадры</a>
 {% if n in hr %}<div class="subs">
 <a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit hire move dismiss' %}cur{% endif %}">Сотрудники</a>
 <a href="{% url 'documents' %}" class="{% if n == 'documents' %}cur{% endif %}">Кадровые документы</a>
-<a href="{% url 'staff' %}" class="{% if n == 'staff' %}cur{% endif %}">Штатное расписание</a>
+<a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">Штатное расписание</a>
 <a href="{% url 'structure' %}" class="{% if n == 'structure' %}cur{% endif %}">Структура предприятия</a>
 </div>{% endif %}{% endwith %}
 <a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>Подбор персонала</a>

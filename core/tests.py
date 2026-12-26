@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("structure", []), ("documents", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -156,3 +156,27 @@ class Login(TestCase):
             self.client.logout()
             r = self.client.post(reverse("login"), {"username": name, "password": pw})
             self.assertEqual(r.status_code, 302 if ok else 200, name)
+
+
+class ListsAndProfiles(TestCase):
+    def setUp(self):
+        self.c, self.u, self.u2, self.hr = make_company("alfa", units=3)
+        hire(self.c, self.u, self.hr, name="Yakubova")
+        hire(self.c, self.u, self.hr, name="Abdullayeva")
+        self.client.force_login(self.hr)
+
+    def test_sorting(self):
+        asc = self.client.get(reverse("employees") + "?sort=name&dir=asc").content.decode()
+        desc = self.client.get(reverse("employees") + "?sort=name&dir=desc").content.decode()
+        self.assertLess(asc.index("Abdullayeva"), asc.index("Yakubova"))
+        self.assertLess(desc.index("Yakubova"), desc.index("Abdullayeva"))
+        self.assertEqual(self.client.get(reverse("employees") + "?sort=bogus").status_code, 200)
+
+    def test_position_profile_edit_and_isolation(self):
+        self.client.post(reverse("position_edit", args=[self.u.pk]), {"purpose": "Maqsad", "duties": "Birinchi\nIkkinchi", "requirements": ""})
+        html = self.client.get(reverse("position", args=[self.u.pk])).content.decode()
+        self.assertIn("Maqsad", html)
+        self.assertIn("<li>Ikkinchi</li>", html)
+        c2, ub, _, hr2 = make_company("beta")
+        self.assertEqual(self.client.get(reverse("position", args=[ub.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("position_edit", args=[ub.pk]), {"purpose": "x"}).status_code, 404)

@@ -1,11 +1,12 @@
 {% extends "core/base.html" %}{% block body %}
 <h1>Сотрудники</h1>
 <div class="ac">{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'hire' %}">Создать</a>{% endif %}<button class="btn" onclick="window.print()">Печать</button></div>
-<form class="fb" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Поиск: ФИО, должность, табельный номер" aria-label="Поиск" style="flex:1 1 260px;max-width:360px">
-<label>Филиал: <select name="branch"><option value="">Все филиалы</option>{% for b in branches %}<option value="{{ b.id }}"{% if branch == b.id|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
-<label>Состояние: <select name="status"><option value="">Работающие</option>{% for k, v in statuses %}<option value="{{ k }}"{% if status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<form class="fb" method="get"><input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ dir }}"><input type="search" name="q" value="{{ q }}" placeholder="Поиск: ФИО, должность, табельный номер" aria-label="Поиск" style="flex:1 1 260px;max-width:360px">
+<label>Филиал: <select name="branch" onchange="this.form.submit()"><option value="">Все филиалы</option>{% for b in branches %}<option value="{{ b.id }}"{% if branch == b.id|stringformat:"s" %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+<label>Состояние: <select name="status" onchange="this.form.submit()"><option value="">Работающие</option>{% for k, v in statuses %}<option value="{{ k }}"{% if status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
 <button class="btn">Найти</button><span class="mut" style="margin-left:auto">Сотрудников: {{ rows|length }}</span></form>
-<div class="tw"><table><thead><tr><th>Сотрудник</th><th>Табельный номер</th><th>Должность</th><th>Филиал</th><th>Подразделение</th><th>Дата приёма</th><th>Состояние</th></tr></thead><tbody>
+<div class="tw"><table><thead><tr>{% for c in cols %}<th aria-sort="{% if c.on %}{% if c.desc %}descending{% else %}ascending{% endif %}{% else %}none{% endif %}"><a href="{{ c.url }}" class="{% if c.on %}on{% endif %}">{{ c.label }}{% if c.on %} {% if c.desc %}▼{% else %}▲{% endif %}{% endif %}</a></th>{% endfor %}</tr></thead><tbody>
 {% for e in rows %}<tr><td><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></td><td>{{ e.personnel_no }}</td><td>{{ e.unit.position|default:"—" }}</td><td>{{ e.unit.branch|default:"—" }}</td><td>{{ e.unit.department|default:"—" }}</td><td>{{ e.hired_on|date:"d.m.Y" }}</td><td><span class="st {{ e.status }}">{{ e.get_status_display }}</span></td></tr>
 {% empty %}<tr><td colspan="7" class="c mut" style="padding:24px">По этим условиям сотрудники не найдены. Измените поиск или отбор.</td></tr>{% endfor %}</tbody></table></div>
+<p class="note">Щелчок по заголовку колонки сортирует список. Щелчок по фамилии открывает карточку сотрудника.</p>
 {% endblock %}

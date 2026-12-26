@@ -10,6 +10,14 @@ PLAN = [("Офис", "Руководство", [(DIR, 1, None), ("HR-менед�
         ("Склад", "Склад", [("Заведующий складом", 1, DIR), ("Кладовщик", 2, "Заведующий складом")])]
 LAST = ["Рахимова", "Шарипова", "Назарова", "Эргашева", "Хамидова", "Салимова", "Олимова", "Усмонова"]
 FIRST = ["Дилноза", "Мадина", "Севара", "Нигора", "Гулноза", "Шахло", "Феруза", "Зилола", "Нодира", "Камола", "Малика", "Умида", "Лайло", "Мохира", "Барно", "Саида", "Ирода", "Юлдуз", "Мунира", "Лола", "Шоира", "Чарос"]
+PROFILES = {
+    "Продавец-консультант": ("Помочь покупателю выбрать товар и проводить его довольным, выполняя план продаж магазина.",
+                             ["Встретить покупателя и выяснить потребность", "Рассказать о товаре: выгода, преимущество, характеристика", "Помочь с примеркой и предложить дополнение", "Поддерживать порядок в своей зоне"],
+                             ["Вежливость и грамотная речь", "Готовность работать по сменам", "Опыт не обязателен"]),
+    "Кассир": ("Быстро и точно рассчитать покупателя и сохранить кассу без расхождений.",
+               ["Открытие и закрытие кассы", "Оформление покупки в кассовой системе", "Сверка кассы в конце смены"],
+               ["Внимательность и честность", "Уверенный пользователь компьютера"]),
+}
 VACANT = {"Продавец-консультант": 1, "Кладовщик": 1}
 
 
@@ -39,6 +47,11 @@ class Command(BaseCommand):
                     e = Employee.objects.create(company=c, personnel_no=f"Т-{i + 1:04d}", last_name=LAST[(i * 3) % 8], first_name=FIRST[i % 22], status=Employee.Status.DISMISSED)
                     HRDocument(company=c, number=HRDocument.next_number(c), kind="hire", date=date(2026, 12, 14) if recent else date(2025, 1 + i % 12, 1 + (i * 5) % 27), employee=e, to_unit=u, probation_months=3 if recent else 0, author=hr).post()
                     i += 1
+        for pname, (purpose, duties, reqs) in PROFILES.items():
+            pos = Position.objects.filter(company=c, name=pname).first()
+            if pos and not pos.purpose:
+                pos.purpose, pos.duties, pos.requirements = purpose, "\n".join(duties), "\n".join(reqs)
+                pos.save()
         mb = Branch.objects.get(company=c, name="Филиал «Город»")
         if not User.objects.filter(username=f"{slug}_manager").exists():
             User.objects.create_user(f"{slug}_manager", password=password, company=c, role=User.Role.BRANCH_MANAGER, branch=mb)

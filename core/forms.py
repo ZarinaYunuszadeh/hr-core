@@ -54,3 +54,9 @@ class LoginForm(AuthenticationForm):
         if pw and pw != pw.strip():
             self.cleaned_data["password"] = pw.strip()
         return super().clean()
+
+
+class PositionForm(forms.Form):
+    purpose = forms.CharField(label=_("Цель должности"), required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    duties = forms.CharField(label=_("Основные задачи (каждая с новой строки)"), required=False, widget=forms.Textarea(attrs={"rows": 7}))
+    requirements = forms.CharField(label=_("Требования (каждое с новой строки)"), required=False, widget=forms.Textarea(attrs={"rows": 5}))
