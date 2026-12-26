@@ -15,6 +15,8 @@ services:
           property: connectionString
       - key: SECRET_KEY
         generateValue: true
+      - key: DEMO_PASSWORD
+        generateValue: true
       - key: DEBUG
         value: "0"
       - key: PYTHON_VERSION
