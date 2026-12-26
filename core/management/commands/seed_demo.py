@@ -39,4 +39,8 @@ class Command(BaseCommand):
         mgr_branch = Branch.objects.get(company=c, name="Shahar filiali")
         if not User.objects.filter(username=f"{slug}_menejer").exists():
             User.objects.create_user(f"{slug}_menejer", password=password, company=c, role=User.Role.BRANCH_MANAGER, branch=mgr_branch)
+        # Parol har ishga tushirishda muhit o‘zgaruvchisidagi qiymatga tenglashtiriladi
+        for u in User.objects.filter(username__in=[f"{slug}_hr", f"{slug}_menejer"]):
+            u.set_password(password)
+            u.save(update_fields=["password"])
         self.stdout.write(f"{c.name}: {Employee.objects.filter(company=c).count()} xodim; loginlar: {slug}_hr, {slug}_menejer")
