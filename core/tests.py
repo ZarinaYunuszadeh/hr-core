@@ -462,3 +462,9 @@ class OrgAndSetup(TestCase):
         self.client.force_login(hr)
         self.assertRedirects(self.client.get(reverse("home")), reverse("setup"))
         self.assertEqual(self.client.get(reverse("structure")).status_code, 200)
+
+    def test_many_equal_subordinates_go_in_two_columns(self):
+        for i in range(4):
+            self.client.post(reverse("unit_add"), {"position": f"Mutaxassis {i}", "branch": "Filial 1", "department": "Savdo", "units": 1, "reports_to": "Sotuvchi"})
+        html = self.client.get(reverse("structure")).content.decode()
+        self.assertIn('<ul class="c">', html)

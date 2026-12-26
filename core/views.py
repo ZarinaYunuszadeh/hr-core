@@ -224,7 +224,8 @@ def _tree(units):
         ch = [node(c, depth + 1) for c in kids.get(u.pk, [])] if depth < 12 else []
         ch.sort(key=lambda c: (bool(c["kids"]), c["u"].branch.name, c["u"].position.name))
         # Подчинённые одного руководителя всегда стоят в один ряд: так видно, что они равны между собой
-        return {"u": u, "kids": ch, "stack": False}
+        # Если их четверо и больше и ни у кого нет своих подчинённых, ставим в две колонки по обе стороны общей линии
+        return {"u": u, "kids": ch, "stack": False, "comb": len(ch) >= 4 and not any(c["kids"] for c in ch)}
 
     return [node(u) for u in roots]
 
