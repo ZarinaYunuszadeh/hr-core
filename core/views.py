@@ -166,14 +166,38 @@ def employee_edit(request, pk):
 
 @login_required
 def staff(request):
+    """Штатное расписание: филиал → подразделение → должности, с итогами и фамилиями."""
     u = request.user
     units = scope.units_for(u)
     branch = request.GET.get("branch", "")
     if branch.isdigit():
         units = units.filter(branch_id=branch)
-    units = list(units)
-    return render(request, "core/staff.html", {"rows": units, "branch": branch, "branches": Branch.objects.filter(company=scope.company_of(u)),
-                                               "t_units": sum(x.units for x in units), "t_occ": sum(x.occupied for x in units), "t_vac": sum(x.vacant for x in units)})
+    only_vac = bool(request.GET.get("vacant"))
+    units = list(units.order_by("branch__name", "department__name", "position__name"))
+    people = {}
+    for e in scope.employees_for(u).exclude(status=Employee.Status.DISMISSED).order_by("last_name", "first_name"):
+        people.setdefault(e.unit_id, []).append(e)
+    groups = []
+    for x in units:
+        ppl = people.get(x.pk, [])
+        x.occ, x.vac = len(ppl), max(0, x.units - len(ppl))
+        x.all_names = ", ".join(f"{e.last_name} {e.first_name}" for e in ppl)
+        if only_vac and not x.vac:
+            continue
+        if not groups or groups[-1]["id"] != x.branch_id:
+            groups.append({"id": x.branch_id, "name": x.branch.name, "deps": [], "units": 0, "occ": 0, "vac": 0})
+        g = groups[-1]
+        if not g["deps"] or g["deps"][-1]["id"] != x.department_id:
+            g["deps"].append({"id": x.department_id, "name": x.department.name, "rows": [], "units": 0, "occ": 0, "vac": 0})
+        d = g["deps"][-1]
+        d["rows"].append(x)
+        for t in (g, d):
+            t["units"] += x.units
+            t["occ"] += x.occ
+            t["vac"] += x.vac
+    tot = lambda k: sum(g[k] for g in groups)
+    return render(request, "core/staff.html", {"groups": groups, "branch": branch, "only_vac": only_vac, "branches": Branch.objects.filter(company=scope.company_of(u)),
+                                               "t_units": tot("units"), "t_occ": tot("occ"), "t_vac": tot("vac"), "fill": round(tot("occ") / tot("units") * 100) if tot("units") else 0})
 
 
 def _lines(text):

@@ -695,3 +695,17 @@ class Recruiting(TestCase):
         self.assertEqual(self.client.get(reverse("apply", args=["yoq"])).status_code, 404)
         hire(self.a, self.ua, self.hra, name="A1"); hire(self.a, self.ua, self.hra, name="A2"); hire(self.a, self.ua2, self.hra, name="A3")
         self.assertIn("открытых вакансий нет", self.client.get(url).content.decode())
+
+
+class StaffTable(TestCase):
+    def test_grouped_with_names_totals_and_vacancy_filter(self):
+        a, ua, ua2, hra = make_company("alfa", units=2)
+        hire(a, ua, hra, name="AlfaXodim")
+        self.client.force_login(hra)
+        html = self.client.get(reverse("staff")).content.decode()
+        for part in ("Filial 1", "Savdo", "AlfaXodim A", "занято: 1", "вакантно: 2", "укомплектованность: 33%", reverse("unit_edit", args=[ua.pk])):
+            self.assertIn(part, html)
+        hire(a, ua, hra, name="Ikkinchi")
+        html = self.client.get(reverse("staff") + "?vacant=1").content.decode()
+        self.assertNotIn("Filial 1", html.split("<tbody>")[1])
+        self.assertIn("Filial 2", html)
