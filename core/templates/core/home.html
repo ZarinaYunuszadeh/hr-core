@@ -4,7 +4,7 @@
 <div class="grid g4">
 <a class="kpi hl" href="{% url 'employees' %}"><span>{% t "Всего сотрудников" %}</span><b>{{ total }}</b><em>{% t "штат:" %} {{ units }} {% t "ед." %}</em></a>
 <a class="kpi" href="{% url 'staff' %}"><span>{% t "Открытые вакансии" %}</span><b>{{ vacant }}</b><em>{% t "вакантные единицы" %}</em></a>
-<a class="kpi" href="{% url 'employees' %}?status=probation"><span>{% t "Испытательный срок" %}</span><b>{{ probation }}</b><em>{% t "до 3 месяцев" %}</em></a>
+<a class="kpi" href="{% url 'employees' %}?status=probation"><span>{% t "Испытательный срок" %}</span><b>{{ probation }}</b><em>{% t "сейчас на испытании" %}</em></a>
 <a class="kpi" href="{% url 'staff' %}"><span>{% t "Укомплектованность" %}</span><b>{{ fill }}%</b><em>{% t "занято / штат" %}</em></a>
 <a class="kpi" href="{% url 'documents' %}"><span>{% t "Принято за месяц" %}</span><b>{{ hired_m }}</b><em>{% t "с 1-го числа" %}</em></a>
 <a class="kpi" href="{% url 'documents' %}"><span>{% t "Уволено за месяц" %}</span><b>{{ fired_m }}</b><em>{% t "с 1-го числа" %}</em></a>

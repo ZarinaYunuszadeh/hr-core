@@ -58,6 +58,17 @@ def _donut(parts):
     return {"segs": segs, "total": sum(p[1] for p in parts)}
 
 
+def _finish_probation(company):
+    """Испытательный срок закончился по дате: сотрудник считается работающим без отдельного документа."""
+    from django.utils import timezone
+    today = timezone.localdate()
+    for e in Employee.objects.filter(company=company, status=Employee.Status.PROBATION):
+        d = e.documents.filter(kind=HRDocument.Kind.HIRE, posted=True).order_by("-date", "-id").first()
+        if d and d.probation_end and d.probation_end < today:
+            e.status = Employee.Status.ACTIVE
+            e.save(update_fields=["status"])
+
+
 @login_required
 def home(request):
     from datetime import date, timedelta
@@ -67,6 +78,7 @@ def home(request):
         return redirect("employee", pk=u.employee_id) if u.employee_id else render(request, "core/empty.html")
     if u.can_edit_hr and not StaffUnit.objects.filter(company=scope.company_of(u)).exists():
         return redirect("setup")
+    _finish_probation(scope.company_of(u))
     all_emps = list(scope.employees_for(u))
     emps = [e for e in all_emps if e.status != Employee.Status.DISMISSED]
     units = list(scope.units_for(u))
@@ -123,6 +135,7 @@ COLS = [("name", "Сотрудник"), ("no", "Табельный номер"),
 @login_required
 def employees(request):
     u = request.user
+    _finish_probation(scope.company_of(request.user))
     qs = scope.employees_for(u)
     q, branch, status = request.GET.get("q", "").strip(), request.GET.get("branch", ""), request.GET.get("status", "")
     if q:
@@ -150,18 +163,29 @@ def employee(request, pk):
 
 
 @login_required
+def employee_photo(request, pk):
+    e = get_object_or_404(scope.employees_for(request.user), pk=pk)
+    if not e.photo:
+        raise Http404
+    return _serve(e.photo, e.photo_type or "image/jpeg", f"photo-{e.pk}", inline=True)
+
+
+@login_required
 def employee_edit(request, pk):
     u = request.user
     scope.require_hr(u)
     e = get_object_or_404(scope.employees_for(u), pk=pk)
-    form = EmployeeForm(request.POST or None, initial={"phone": e.phone, "birth_date": e.birth_date})
+    form = EmployeeForm(request.POST or None, request.FILES or None, employee=e, initial={"phone": e.phone or "+998 ", "birth_date": e.birth_date, "address": e.address})
     if request.method == "POST" and form.is_valid():
-        e.phone, e.birth_date = form.cleaned_data["phone"], form.cleaned_data["birth_date"]
-        e.save(update_fields=["phone", "birth_date"])
+        d = form.cleaned_data
+        e.phone, e.birth_date, e.address = d["phone"], d["birth_date"], d["address"]
+        if d["photo"]:
+            e.photo, e.photo_type = d["photo"].read(), d["photo"].photo_type
+        e.save()
         AuditLog.objects.create(company=e.company, user=u, action="edit", target=e.full_name, details=_("Изменены личные данные"))
         messages.success(request, _("Записано"))
         return redirect("employee", pk=e.pk)
-    return render(request, "core/form.html", {"form": form, "title": f"{e.full_name} ({_('Сотрудник')})", "ok": _("Записать и закрыть"), "back": e.pk})
+    return render(request, "core/form.html", {"form": form, "title": f"{e.full_name} ({_('Сотрудник')})", "ok": _("Записать и закрыть"), "back": e.pk, "multipart": True})
 
 
 @login_required
@@ -182,22 +206,24 @@ def staff(request):
         ppl = people.get(x.pk, [])
         x.occ, x.vac = len(ppl), max(0, x.units - len(ppl))
         x.all_names = ", ".join(f"{e.last_name} {e.first_name}" for e in ppl)
+        x.fund = (x.salary or 0) * x.units
         if only_vac and not x.vac:
             continue
         if not groups or groups[-1]["id"] != x.branch_id:
-            groups.append({"id": x.branch_id, "name": x.branch.name, "deps": [], "units": 0, "occ": 0, "vac": 0})
+            groups.append({"id": x.branch_id, "name": x.branch.name, "deps": [], "units": 0, "occ": 0, "vac": 0, "fund": 0})
         g = groups[-1]
         if not g["deps"] or g["deps"][-1]["id"] != x.department_id:
-            g["deps"].append({"id": x.department_id, "name": x.department.name, "rows": [], "units": 0, "occ": 0, "vac": 0})
+            g["deps"].append({"id": x.department_id, "name": x.department.name, "rows": [], "units": 0, "occ": 0, "vac": 0, "fund": 0})
         d = g["deps"][-1]
         d["rows"].append(x)
         for t in (g, d):
             t["units"] += x.units
             t["occ"] += x.occ
             t["vac"] += x.vac
+            t["fund"] += x.fund
     tot = lambda k: sum(g[k] for g in groups)
     return render(request, "core/staff.html", {"groups": groups, "branch": branch, "only_vac": only_vac, "branches": Branch.objects.filter(company=scope.company_of(u)),
-                                               "t_units": tot("units"), "t_occ": tot("occ"), "t_vac": tot("vac"), "fill": round(tot("occ") / tot("units") * 100) if tot("units") else 0})
+                                               "t_units": tot("units"), "t_occ": tot("occ"), "t_vac": tot("vac"), "t_fund": tot("fund"), "pay": u.sees_whole_company, "fill": round(tot("occ") / tot("units") * 100) if tot("units") else 0})
 
 
 def _lines(text):
@@ -319,7 +345,7 @@ def unit_add(request):
             form.add_error("position", _("Такая должность в этом филиале и подразделении уже есть. Откройте её и измените число единиц."))
         else:
             boss = _named(Position, company, d["reports_to"]) if d["reports_to"] else None
-            unit = StaffUnit.objects.create(company=company, branch=br, department=dep, position=pos, units=d["units"], reports_to=boss)
+            unit = StaffUnit.objects.create(company=company, branch=br, department=dep, position=pos, units=d["units"], reports_to=boss, salary=d["salary"])
             AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Добавлена должность, единиц: %(n)s") % {"n": unit.units})
             messages.success(request, _("Должность добавлена"))
             return redirect("structure")
@@ -333,7 +359,7 @@ def unit_edit(request, pk):
     scope.require_hr(u)
     unit = get_object_or_404(scope.units_for(u), pk=pk)
     company = unit.company
-    form = UnitForm(request.POST or None, company=company, edit=True, own=unit.position.name, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "reports_to": unit.reports_to.name if unit.reports_to else ""})
+    form = UnitForm(request.POST or None, company=company, edit=True, own=unit.position.name, initial={"position": unit.position.name, "branch": unit.branch.name, "department": unit.department.name, "units": unit.units, "salary": unit.salary, "reports_to": unit.reports_to.name if unit.reports_to else ""})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         # Изменение названия = переименование: проверяем, что такого названия ещё нет
@@ -353,7 +379,7 @@ def unit_edit(request, pk):
                 AuditLog.objects.create(company=company, user=u, action="staff", target=obj.name, details=_("Переименовано: %(n)s") % {"n": name})
                 obj.name = name
                 obj.save(update_fields=["name"])
-            unit.units = d["units"]
+            unit.units, unit.salary = d["units"], d["salary"]
             unit.reports_to = _named(Position, company, d["reports_to"]) if d["reports_to"] else None
             unit.save()
             AuditLog.objects.create(company=company, user=u, action="staff", target=str(unit), details=_("Изменено: единиц %(n)s") % {"n": unit.units})
@@ -791,7 +817,7 @@ def candidate(request, pk):
 
 @login_required
 @transaction.atomic
-def candidate_hire(request, pk):
+def candidate_accept(request, pk):
     """Приём на работу из карточки кандидата: данные уже подставлены, остаётся выбрать штатную единицу."""
     u = request.user
     c = get_object_or_404(_candidates(u), pk=pk)
@@ -800,12 +826,13 @@ def candidate_hire(request, pk):
     parts = c.full_name.split()
     units = scope.units_for(u)
     pref = units.filter(position=c.position, branch=c.branch).first() if c.position_id and c.branch_id else (units.filter(position=c.position).first() if c.position_id else None)
-    form = HireForm(request.POST or None, units=units, initial={"last_name": parts[0] if parts else "", "first_name": parts[1] if len(parts) > 1 else "", "middle_name": " ".join(parts[2:]), "phone": c.phone, "unit": pref})
+    form = HireForm(request.POST or None, request.FILES or None, units=units, company=c.company, initial={"last_name": parts[0] if parts else "", "first_name": parts[1] if len(parts) > 1 else "", "middle_name": " ".join(parts[2:]), "phone": c.phone or "+998 ", "unit": pref})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         no = f"Т-{Employee.objects.filter(company=c.company).count() + 1:04d}"
-        e = Employee.objects.create(company=c.company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], status=Employee.Status.DISMISSED)
-        doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_months=d["probation_months"], author=u)
+        e = Employee.objects.create(company=c.company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], address=d["address"],
+                                    photo=d["photo"].read() if d["photo"] else None, photo_type=d["photo"].photo_type if d["photo"] else "", status=Employee.Status.DISMISSED)
+        doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
         err = _post(request, doc)
         if not err:
             c.employee, c.stage = e, Candidate.Stage.HIRED
@@ -813,7 +840,7 @@ def candidate_hire(request, pk):
             CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=_("Оформлен приём на работу: %(n)s") % {"n": doc.number})
             return redirect("employee", pk=e.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу из кандидата"), "sub": c.full_name, "ok": _("Провести и закрыть"), "back_url": reverse("candidate", args=[c.pk])})
+    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу из кандидата"), "sub": c.full_name, "ok": _("Провести и закрыть"), "back_url": reverse("candidate", args=[c.pk]), "multipart": True, "salaries": {str(x.pk): x.salary for x in units if x.salary}})
 
 
 def apply(request, slug):
@@ -882,17 +909,18 @@ def hire(request):
     u = request.user
     scope.require_hr(u)
     company = scope.company_of(u)
-    form = HireForm(request.POST or None, units=scope.units_for(u))
+    form = HireForm(request.POST or None, request.FILES or None, units=scope.units_for(u), company=company)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         no = f"Т-{Employee.objects.filter(company=company).count() + 1:04d}"
-        e = Employee.objects.create(company=company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], status=Employee.Status.DISMISSED)
-        doc = HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_months=d["probation_months"], author=u)
+        e = Employee.objects.create(company=company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], address=d["address"],
+                                    photo=d["photo"].read() if d["photo"] else None, photo_type=d["photo"].photo_type if d["photo"] else "", status=Employee.Status.DISMISSED)
+        doc = HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
         err = _post(request, doc)
         if not err:
             return redirect("employee", pk=e.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу (создание)"), "ok": _("Провести и закрыть")})
+    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу (создание)"), "ok": _("Провести и закрыть"), "multipart": True, "salaries": {str(x.pk): x.salary for x in scope.units_for(u) if x.salary}})
 
 
 @login_required

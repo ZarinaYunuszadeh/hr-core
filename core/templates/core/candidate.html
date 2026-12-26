@@ -1,6 +1,6 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
 <h1>{{ c.full_name }} <small>({% t "Кандидат" %})</small></h1><p class="sub">{{ c.position|default:"—" }}{% if c.branch %} · {{ c.branch }}{% endif %}</p>
-<div class="ac"><a class="btn" href="{% url 'recruiting' %}">← {% t "К подбору" %}</a><a class="btn" href="{% url 'candidate_edit' c.pk %}">{% t "Изменить" %}</a>{% if c.employee_id %}<a class="btn p" href="{% url 'employee' c.employee_id %}">{% t "Открыть карточку сотрудника" %}</a>{% else %}<a class="btn p" href="{% url 'candidate_hire' c.pk %}">{% t "Оформить приём на работу" %}</a>{% endif %}</div>
+<div class="ac"><a class="btn" href="{% url 'recruiting' %}">← {% t "К подбору" %}</a><a class="btn" href="{% url 'candidate_edit' c.pk %}">{% t "Изменить" %}</a>{% if c.employee_id %}<a class="btn p" href="{% url 'employee' c.employee_id %}">{% t "Открыть карточку сотрудника" %}</a>{% else %}<a class="btn p" href="{% url 'candidate_accept' c.pk %}">{% t "Оформить приём на работу" %}</a>{% endif %}</div>
 <p><span class="st {% if c.stage == 'hired' %}ok{% elif c.stage == 'rejected' or c.stage == 'reserve' %}dismissed{% else %}vac{% endif %}">{% t "Этап" %}: {{ c.get_stage_display }}</span>{% if c.overdue %} <span class="st nofile">{% t "срок контакта прошёл" %}</span>{% endif %}</p>
 <div class="grid">
 <div class="grp"><h3>{% t "Данные кандидата" %}</h3>

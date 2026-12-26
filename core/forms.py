@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.contrib.auth.forms import AuthenticationForm
 from django.utils import timezone
 from .i18n import t_lazy as _
@@ -10,18 +11,84 @@ class UnitChoice(forms.ModelChoiceField):
         return f"{u.branch} — {u.position} ({_('вакантно')}: {u.vacant})"
 
 
-class HireForm(forms.Form):
+PHONE_PREFIX = "+998 "
+
+
+def clean_phone(value):
+    """Узбекский номер: +998 и ещё 9 цифр. Пустое поле или один префикс считаем «не указан»."""
+    digits = "".join(ch for ch in (value or "") if ch.isdigit())
+    if digits in ("", "998"):
+        return ""
+    if len(digits) == 9:
+        digits = "998" + digits
+    if len(digits) != 12 or not digits.startswith("998"):
+        raise forms.ValidationError(_("Номер должен быть в виде +998 90 123 45 67."))
+    return f"+998 {digits[3:5]} {digits[5:8]} {digits[8:10]} {digits[10:12]}"
+
+
+def clean_photo(f):
+    if not f:
+        return None
+    head = f.read(12)
+    f.seek(0)
+    kind = "image/jpeg" if head[:3] == b"\xff\xd8\xff" else "image/png" if head[:8] == b"\x89PNG\r\n\x1a\n" else ""
+    if not kind:
+        raise forms.ValidationError(_("Фото должно быть в формате JPG или PNG."))
+    if f.size > 2 * 1024 * 1024:
+        raise forms.ValidationError(_("Фото больше 2 МБ. Уменьшите размер."))
+    f.photo_type = kind
+    return f
+
+
+class PersonChecks:
+    """Общие проверки карточки: телефон, фото и защита от повторного ввода одного и того же человека."""
+    company = None
+    current = None
+
+    def clean_phone(self):
+        from .models import Employee
+        phone = clean_phone(self.cleaned_data.get("phone"))
+        if phone:
+            dup = Employee.objects.filter(company=self.company, phone=phone).exclude(status=Employee.Status.DISMISSED)
+            if self.current:
+                dup = dup.exclude(pk=self.current.pk)
+            if dup.exists():
+                raise forms.ValidationError(_("Этот номер уже записан у сотрудника: %(n)s.") % {"n": dup.first().full_name})
+        return phone
+
+    def clean_photo(self):
+        return clean_photo(self.cleaned_data.get("photo"))
+
+
+class HireForm(PersonChecks, forms.Form):
     last_name = forms.CharField(label=_("Фамилия"), max_length=100)
     first_name = forms.CharField(label=_("Имя"), max_length=100)
     middle_name = forms.CharField(label=_("Отчество"), max_length=100, required=False)
-    phone = forms.CharField(label=_("Телефон"), max_length=30, required=False)
+    phone = forms.CharField(label=_("Телефон"), max_length=30, required=False, initial=PHONE_PREFIX, widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+998 90 123 45 67"}))
+    address = forms.CharField(label=_("Адрес проживания"), max_length=300, required=False)
+    photo = forms.FileField(label=_("Фото (JPG или PNG, до 2 МБ)"), required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}))
     unit = UnitChoice(label=_("Должность (штатная единица)"), queryset=StaffUnit.objects.none())
     date = forms.DateField(label=_("Дата приёма"), initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
-    probation_months = forms.TypedChoiceField(label=_("Испытательный срок"), coerce=int, choices=[(0, _("Без испытания")), (1, _("1 месяц")), (2, _("2 месяца")), (3, _("3 месяца"))], initial=3)
+    probation = forms.ChoiceField(label=_("Испытательный срок"), choices=[("3d", _("3 дня")), ("0", _("Без испытания"))], initial="3d")
+    salary = forms.IntegerField(label=_("Оклад, сум в месяц"), required=False, min_value=0, max_value=10**11, help_text=_("Подставляется из штатного расписания по выбранной должности. Меняйте, только если у сотрудника особый оклад."))
 
-    def __init__(self, *a, units, **kw):
+    def __init__(self, *a, units, company=None, **kw):
         super().__init__(*a, **kw)
         self.fields["unit"].queryset = units
+        self.company = company
+
+    def clean(self):
+        from .models import Employee
+        d = super().clean()
+        ln, fn, mn = (" ".join((d.get(k) or "").split()) for k in ("last_name", "first_name", "middle_name"))
+        if ln and fn:
+            # Сравниваем без учёта регистра в самом коде: так одинаково работает на любой базе и с любым алфавитом
+            key = (ln.casefold(), fn.casefold())
+            for e in Employee.objects.filter(company=self.company).exclude(status=Employee.Status.DISMISSED).select_related("unit__position"):
+                if (e.last_name.casefold(), e.first_name.casefold()) == key and (not mn or not e.middle_name or e.middle_name.casefold() == mn.casefold()):
+                    raise forms.ValidationError(_("Такой сотрудник уже есть: %(n)s, %(p)s. Повторно принять нельзя.") % {"n": e.full_name, "p": e.unit.position if e.unit else "—"})
+            d["last_name"], d["first_name"], d["middle_name"] = ln, fn, mn
+        return d
 
 
 class MoveForm(forms.Form):
@@ -38,9 +105,15 @@ class DismissForm(forms.Form):
     reason = forms.CharField(label=_("Основание"), max_length=300)
 
 
-class EmployeeForm(forms.Form):
-    phone = forms.CharField(label=_("Телефон"), max_length=30, required=False)
+class EmployeeForm(PersonChecks, forms.Form):
+    phone = forms.CharField(label=_("Телефон"), max_length=30, required=False, widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+998 90 123 45 67"}))
     birth_date = forms.DateField(label=_("Дата рождения"), required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    address = forms.CharField(label=_("Адрес проживания"), max_length=300, required=False)
+    photo = forms.FileField(label=_("Фото (JPG или PNG, до 2 МБ)"), required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}))
+
+    def __init__(self, *a, employee, **kw):
+        super().__init__(*a, **kw)
+        self.company, self.current = employee.company, employee
 
 
 class LoginForm(AuthenticationForm):
@@ -168,6 +241,7 @@ class UnitForm(forms.Form):
     department = forms.CharField(label=_("Подразделение"), max_length=200)
     department_new = forms.CharField(label=_("Название нового подразделения"), max_length=200, required=False)
     units = forms.IntegerField(label=_("Сколько человек на этой должности"), min_value=1, max_value=500, initial=1)
+    salary = forms.IntegerField(label=_("Оклад, сум в месяц"), required=False, min_value=0, max_value=10**11, help_text=_("Один раз задайте здесь: при приёме на эту должность оклад подставится сам."))
     reports_to = forms.CharField(label=_("Кому подчиняется"), max_length=200, required=False)
 
     def __init__(self, *a, company, edit=False, own=None, **kw):

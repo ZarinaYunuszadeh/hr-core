@@ -97,6 +97,7 @@ class StaffUnit(CompanyOwned):
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="units")
     position = models.ForeignKey(Position, on_delete=models.PROTECT, related_name="units")
     units = models.PositiveIntegerField(_("Штатных единиц"), default=1)
+    salary = models.PositiveBigIntegerField(_("Оклад"), null=True, blank=True)
     reports_to = models.ForeignKey(Position, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
@@ -127,6 +128,10 @@ class Employee(CompanyOwned):
     middle_name = models.CharField(_("Отчество"), max_length=100, blank=True)
     phone = models.CharField(_("Телефон"), max_length=30, blank=True)
     birth_date = models.DateField(_("Дата рождения"), null=True, blank=True)
+    address = models.CharField(_("Адрес проживания"), max_length=300, blank=True)
+    salary = models.PositiveBigIntegerField(_("Оклад"), null=True, blank=True)
+    photo = models.BinaryField(null=True, blank=True)
+    photo_type = models.CharField(max_length=20, blank=True)
     unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="employees")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     hired_on = models.DateField(_("Дата приёма"), null=True, blank=True)
@@ -159,6 +164,8 @@ class HRDocument(CompanyOwned):
     to_unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     from_unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     probation_months = models.PositiveSmallIntegerField(default=0)
+    probation_days = models.PositiveSmallIntegerField(default=0)
+    salary = models.PositiveBigIntegerField(null=True, blank=True)
     reason = models.CharField(_("Основание"), max_length=300, blank=True)
     posted = models.BooleanField(_("Проведён"), default=False)
     author = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
@@ -171,6 +178,23 @@ class HRDocument(CompanyOwned):
     def __str__(self):
         return f"{self.number} · {self.get_kind_display()}"
 
+    @property
+    def probation_text(self):
+        if self.probation_days:
+            return f"{self.probation_days} {_('дн.')}"
+        return f"{self.probation_months} {_('мес.')}" if self.probation_months else ""
+
+    @property
+    def probation_end(self):
+        from datetime import timedelta
+        if self.probation_days:
+            return self.date + timedelta(days=self.probation_days)
+        if self.probation_months:
+            m = self.date.month - 1 + self.probation_months
+            y, m = self.date.year + m // 12, m % 12 + 1
+            return self.date.replace(year=y, month=m, day=min(self.date.day, 28))
+        return None
+
     @staticmethod
     def next_number(company):
         return f"КД-{HRDocument.objects.filter(company=company).count() + 1:06d}"
@@ -182,7 +206,7 @@ class HRDocument(CompanyOwned):
             raise ValidationError(_("Штатная единица принадлежит другой компании."))
         if self.kind in (self.Kind.HIRE, self.Kind.TRANSFER) and not self.to_unit_id:
             raise ValidationError(_("Выберите штатную единицу."))
-        if self.kind == self.Kind.HIRE and self.probation_months > 3:
+        if self.kind == self.Kind.HIRE and (self.probation_months > 3 or self.probation_days > 92):
             raise ValidationError(_("Испытательный срок не может превышать 3 месяцев."))
 
     @transaction.atomic
@@ -195,9 +219,13 @@ class HRDocument(CompanyOwned):
             unit = StaffUnit.objects.select_for_update().get(pk=self.to_unit_id)
             if unit.vacant < 1:
                 raise ValidationError(_("По этой должности нет вакантной штатной единицы."))
+            # Оклад берётся из штатного расписания, если в документе не указан другой
+            if self.salary is None:
+                self.salary = unit.salary
+            emp.salary = self.salary
         if self.kind == self.Kind.HIRE:
             emp.unit, emp.hired_on, emp.dismissed_on = self.to_unit, self.date, None
-            emp.status = Employee.Status.PROBATION if self.probation_months else Employee.Status.ACTIVE
+            emp.status = Employee.Status.PROBATION if (self.probation_months or self.probation_days) else Employee.Status.ACTIVE
         elif self.kind == self.Kind.TRANSFER:
             if emp.status == Employee.Status.DISMISSED:
                 raise ValidationError(_("Уволенного сотрудника нельзя перевести."))

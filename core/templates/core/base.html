@@ -103,8 +103,8 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
 <a href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a>
 </div>{% endif %}{% endwith %}
-{% if request.user.can_edit_hr %}{% with rn='recruiting candidates candidate candidate_new candidate_edit candidate_hire' %}<a href="{% url 'recruiting' %}" class="{% if n in rn %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
-{% if n in rn %}<div class="subs"><a href="{% url 'recruiting' %}" class="{% if n == 'recruiting' %}cur{% endif %}">{% t "Рабочий стол" %}</a><a href="{% url 'candidates' %}" class="{% if n in 'candidates candidate candidate_new candidate_edit candidate_hire' %}cur{% endif %}">{% t "Кандидаты" %}</a></div>{% endif %}{% endwith %}{% endif %}
+{% if request.user.can_edit_hr %}{% with rn='recruiting candidates candidate candidate_new candidate_edit candidate_accept' %}<a href="{% url 'recruiting' %}" class="{% if n in rn %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
+{% if n in rn %}<div class="subs"><a href="{% url 'recruiting' %}" class="{% if n == 'recruiting' %}cur{% endif %}">{% t "Рабочий стол" %}</a><a href="{% url 'candidates' %}" class="{% if n in 'candidates candidate candidate_new candidate_edit candidate_accept' %}cur{% endif %}">{% t "Кандидаты" %}</a></div>{% endif %}{% endwith %}{% endif %}
 <a href="{% url 'planned' 'learning' %}" class="{% if k == 'learning' %}on{% endif %}"><i aria-hidden="true">✎</i>{% t "Адаптация и обучение" %}</a>
 {% if k == 'learning' %}<div class="subs"><a href="#" class="cur">{% t "Адаптация и курсы" %}</a></div>{% endif %}
 <a href="{% url 'planned' 'time' %}" class="{% if k == 'time' %}on{% endif %}"><i aria-hidden="true">◷</i>{% t "Учёт времени" %}</a>

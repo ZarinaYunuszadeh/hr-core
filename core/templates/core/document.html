@@ -6,7 +6,7 @@
 <div class="kv"><span>{% t "Сотрудник" %}</span><b><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></b></div>
 {% if d.from_unit %}<div class="kv"><span>{% t "Прежняя должность" %}</span><b>{{ d.from_unit.position }}, {{ d.from_unit.branch }}</b></div>{% endif %}
 {% if d.to_unit %}<div class="kv"><span>{% t "Должность" %}</span><b>{{ d.to_unit.position }}, {{ d.to_unit.branch }}</b></div>{% endif %}
-{% if d.probation_months %}<div class="kv"><span>{% t "Испытательный срок" %}</span><b>{{ d.probation_months }} {% t "мес." %}</b></div>{% endif %}
+{% if d.probation_text %}<div class="kv"><span>{% t "Испытательный срок" %}</span><b>{{ d.probation_text }}</b></div>{% endif %}
 {% if d.reason %}<div class="kv"><span>{% t "Основание" %}</span><b>{{ d.reason }}</b></div>{% endif %}
 <div class="kv"><span>{% t "Ответственный" %}</span><b>{{ d.author.get_full_name|default:d.author.username }}</b></div></div>
 <div class="grp"><h3>{% t "Вложения" %}</h3>{% for a in files %}<div class="kv"><span><a href="{% url 'file' a.pk %}" target="_blank" rel="noopener">{{ a.title }}</a></span><b><span class="st dismissed">{{ a.ext }}</span> {{ a.size|filesizeformat }}</b></div>{% empty %}<p class="mut">{% t "Файлов нет. Приложите подписанный приказ или заявление." %}</p>{% endfor %}

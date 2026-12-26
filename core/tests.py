@@ -87,13 +87,13 @@ class TenantIsolation(TestCase):
 
     def test_hire_form_offers_only_own_units(self):
         self.client.force_login(self.hra)
-        r = self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": self.ub.pk, "date": "2026-12-26", "probation_months": 0})
+        r = self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": self.ub.pk, "date": "2026-12-26", "probation": "0"})
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Employee.objects.filter(last_name="Yangi").exists())
 
     def test_hire_view_creates_employee(self):
         self.client.force_login(self.hra)
-        r = self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": self.ua.pk, "date": "2026-12-26", "probation_months": 3})
+        r = self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": self.ua.pk, "date": "2026-12-26", "probation": "3d"})
         e = Employee.objects.get(last_name="Yangi")
         self.assertRedirects(r, reverse("employee", args=[e.pk]))
         self.assertEqual((e.company, e.status, e.unit), (self.a, "probation", self.ua))
@@ -142,9 +142,9 @@ class Pages(TestCase):
         self.client.force_login(hr2)
         self.assertEqual(self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "1"}).status_code, 404)
         self.client.force_login(hr)
-        self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "+998 90"})
+        self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "+998 90 123 45 67"})
         e.refresh_from_db()
-        self.assertEqual(e.phone, "+998 90")
+        self.assertEqual(e.phone, "+998 90 123 45 67")
 
 
 class Login(TestCase):
@@ -663,19 +663,19 @@ class Recruiting(TestCase):
         self.assertNotIn("Yangi Nomzod", self.client.get(reverse("candidates") + "?stage=new").content.decode())
 
     def test_hire_from_candidate_creates_employee_by_document(self):
-        html = self.client.get(reverse("candidate_hire", args=[self.c.pk])).content.decode()
+        html = self.client.get(reverse("candidate_accept", args=[self.c.pk])).content.decode()
         self.assertIn('value="Karimova"', html)
-        r = self.client.post(reverse("candidate_hire", args=[self.c.pk]), {"last_name": "Karimova", "first_name": "Lola", "middle_name": "Anvarovna", "phone": self.c.phone, "unit": self.ua.pk, "date": "2026-12-26", "probation_months": 3})
+        r = self.client.post(reverse("candidate_accept", args=[self.c.pk]), {"last_name": "Karimova", "first_name": "Lola", "middle_name": "Anvarovna", "phone": self.c.phone, "unit": self.ua.pk, "date": "2026-12-26", "probation": "3d"})
         self.c.refresh_from_db()
         e = self.c.employee
         self.assertRedirects(r, reverse("employee", args=[e.pk]))
         self.assertEqual((self.c.stage, e.status, e.unit, e.documents.count()), ("hired", Employee.Status.PROBATION, self.ua, 1))
-        self.assertRedirects(self.client.get(reverse("candidate_hire", args=[self.c.pk])), reverse("employee", args=[e.pk]))
+        self.assertRedirects(self.client.get(reverse("candidate_accept", args=[self.c.pk])), reverse("employee", args=[e.pk]))
 
     def test_recruiting_is_hr_only(self):
         m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
         self.client.force_login(m)
-        for name, args in (("recruiting", []), ("candidates", []), ("candidate", [self.c.pk]), ("candidate_new", []), ("candidate_hire", [self.c.pk])):
+        for name, args in (("recruiting", []), ("candidates", []), ("candidate", [self.c.pk]), ("candidate_new", []), ("candidate_accept", [self.c.pk])):
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
 
     def test_public_application_form(self):
@@ -709,3 +709,118 @@ class StaffTable(TestCase):
         html = self.client.get(reverse("staff") + "?vacant=1").content.decode()
         self.assertNotIn("Filial 1", html.split("<tbody>")[1])
         self.assertIn("Filial 2", html)
+
+
+class ProbationDays(TestCase):
+    def test_three_days_or_none_and_auto_finish(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        a, ua, ua2, hra = make_company("alfa", units=3)
+        self.client.force_login(hra)
+        html = self.client.get(reverse("hire")).content.decode()
+        self.assertIn("3 дня", html)
+        self.assertNotIn("3 месяца", html)
+        today = timezone.localdate()
+        self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": ua.pk, "date": today.isoformat(), "probation": "3d"})
+        self.client.post(reverse("hire"), {"last_name": "Eski", "first_name": "X", "unit": ua.pk, "date": (today - timedelta(days=5)).isoformat(), "probation": "3d"})
+        self.client.post(reverse("hire"), {"last_name": "Sinovsiz", "first_name": "X", "unit": ua.pk, "date": today.isoformat(), "probation": "0"})
+        get = lambda n: Employee.objects.get(company=a, last_name=n)
+        self.assertEqual([get(n).status for n in ("Yangi", "Eski", "Sinovsiz")], ["probation", "probation", "active"])
+        d = get("Yangi").documents.first()
+        self.assertEqual((d.probation_days, d.probation_end, d.probation_text), (3, today + timedelta(days=3), "3 дн."))
+        self.client.get(reverse("home"))
+        self.assertEqual([get(n).status for n in ("Yangi", "Eski")], ["probation", "active"])
+        self.assertIn("с испытательным сроком 3 дн.", self.client.get(reverse("document_print", args=[d.pk, "order"])).content.decode())
+
+
+class HireCard(TestCase):
+    PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
+
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=5)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=5)
+        self.client.force_login(self.hra)
+        self.ok = {"last_name": "Karimova", "first_name": "Lola", "unit": self.ua.pk, "date": "2026-12-26", "probation": "0"}
+
+    def test_phone_prefix_address_photo(self):
+        self.assertIn('value="+998 "', self.client.get(reverse("hire")).content.decode())
+        r = self.client.post(reverse("hire"), {**self.ok, "phone": "901234567", "address": "Buxoro, Navoiy 5", "photo": SimpleUploadedFile("a.png", self.PNG)})
+        e = Employee.objects.get(company=self.a, last_name="Karimova")
+        self.assertRedirects(r, reverse("employee", args=[e.pk]))
+        self.assertEqual((e.phone, e.address, e.photo_type), ("+998 90 123 45 67", "Buxoro, Navoiy 5", "image/png"))
+        html = self.client.get(reverse("employee", args=[e.pk])).content.decode()
+        self.assertIn("Buxoro, Navoiy 5", html)
+        self.assertIn(reverse("employee_photo", args=[e.pk]), html)
+        r = self.client.get(reverse("employee_photo", args=[e.pk]))
+        self.assertEqual((r.content, r["Content-Type"], r["X-Content-Type-Options"]), (self.PNG, "image/png", "nosniff"))
+        self.client.force_login(self.hrb)
+        self.assertEqual(self.client.get(reverse("employee_photo", args=[e.pk])).status_code, 404)
+
+    def test_same_person_or_same_phone_is_refused(self):
+        self.client.post(reverse("hire"), {**self.ok, "phone": "+998 90 123 45 67"})
+        html = self.client.post(reverse("hire"), {**self.ok, "last_name": "karimova ", "first_name": " LOLA", "phone": "+998 91 000 00 00"}).content.decode()
+        self.assertIn("Такой сотрудник уже есть", html)
+        self.client.post(reverse("hire"), {**self.ok, "last_name": "Каримова", "first_name": "Лола"})
+        self.assertIn("Такой сотрудник уже есть", self.client.post(reverse("hire"), {**self.ok, "last_name": "каримова", "first_name": "ЛОЛА"}).content.decode())
+        html = self.client.post(reverse("hire"), {**self.ok, "last_name": "Boshqa", "phone": "998901234567"}).content.decode()
+        self.assertIn("Этот номер уже записан", html)
+        self.assertEqual(Employee.objects.filter(company=self.a).count(), 2)
+        self.assertEqual(HRDocument.objects.filter(company=self.a).count(), 2)
+        # другая компания не мешает, пустой телефон не считается повтором, уволенного можно принять снова
+        self.client.post(reverse("hire"), {**self.ok, "last_name": "Uchinchi", "phone": "+998 "})
+        self.client.post(reverse("hire"), {**self.ok, "last_name": "Tortinchi", "phone": ""})
+        self.assertEqual(Employee.objects.filter(company=self.a).count(), 4)
+        e = Employee.objects.get(company=self.a, last_name="Karimova")
+        self.client.post(reverse("dismiss", args=[e.pk]), {"date": "2026-12-27", "reason": "x"})
+        self.client.post(reverse("hire"), {**self.ok, "phone": "+998 90 123 45 67"})
+        self.assertEqual(Employee.objects.filter(company=self.a, last_name="Karimova").count(), 2)
+        self.client.force_login(self.hrb)
+        self.client.post(reverse("hire"), {**self.ok, "unit": self.ub.pk, "phone": "+998 90 123 45 67"})
+        self.assertEqual(Employee.objects.filter(company=self.b).count(), 1)
+
+    def test_bad_phone_and_bad_photo(self):
+        self.assertIn("+998 90 123 45 67", self.client.post(reverse("hire"), {**self.ok, "phone": "12345"}).content.decode())
+        html = self.client.post(reverse("hire"), {**self.ok, "photo": SimpleUploadedFile("a.png", b"<script>alert(1)</script>")}).content.decode()
+        self.assertIn("JPG или PNG", html)
+        self.assertEqual(Employee.objects.filter(company=self.a).count(), 0)
+
+    def test_edit_card_checks_phone_of_others(self):
+        e1, e2 = hire(self.a, self.ua, self.hra, name="Bir"), hire(self.a, self.ua, self.hra, name="Ikki")
+        self.client.post(reverse("employee_edit", args=[e1.pk]), {"phone": "+998901112233", "address": "Kogon"})
+        e1.refresh_from_db()
+        self.assertEqual((e1.phone, e1.address), ("+998 90 111 22 33", "Kogon"))
+        self.assertIn("уже записан", self.client.post(reverse("employee_edit", args=[e2.pk]), {"phone": "90 111 22 33"}).content.decode())
+        self.assertRedirects(self.client.post(reverse("employee_edit", args=[e1.pk]), {"phone": "+998 90 111 22 33"}), reverse("employee", args=[e1.pk]))
+
+
+class PositionSalary(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=5)
+        self.client.force_login(self.hra)
+
+    def test_salary_set_on_position_flows_to_hire_and_transfer(self):
+        self.client.post(reverse("unit_edit", args=[self.ua.pk]), {"position": "Sotuvchi", "branch": "Filial 1", "department": "Savdo", "units": 5, "salary": 2200000, "reports_to": ""})
+        self.ua.refresh_from_db()
+        self.assertEqual(self.ua.salary, 2200000)
+        self.assertIn('"%d": 2200000' % self.ua.pk, self.client.get(reverse("hire")).content.decode())
+        base = {"first_name": "X", "unit": self.ua.pk, "date": "2026-12-26", "probation": "0"}
+        self.client.post(reverse("hire"), {**base, "last_name": "Odatiy"})
+        self.client.post(reverse("hire"), {**base, "last_name": "Alohida", "salary": 3000000})
+        e1, e2 = Employee.objects.get(last_name="Odatiy"), Employee.objects.get(last_name="Alohida")
+        self.assertEqual((e1.salary, e2.salary, e1.documents.first().salary), (2200000, 3000000, 2200000))
+        self.client.post(reverse("move", args=[e2.pk]), {"unit": self.ua2.pk, "date": "2026-12-27"})
+        e2.refresh_from_db()
+        self.assertIsNone(e2.salary)
+        html = self.client.get(reverse("staff")).content.decode()
+        for part in ("2 200 000", "11 000 000"):
+            self.assertIn(part, html)
+        self.assertIn("2 200 000", self.client.get(reverse("employee", args=[e1.pk])).content.decode())
+
+    def test_branch_manager_does_not_see_salaries(self):
+        self.ua.salary = 2200000
+        self.ua.save()
+        e = hire(self.a, self.ua, self.hra)
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        for url in (reverse("staff"), reverse("employee", args=[e.pk])):
+            self.assertNotIn("2 200 000", self.client.get(url).content.decode())

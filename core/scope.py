@@ -11,7 +11,7 @@ def company_of(user):
 
 
 def employees_for(user):
-    qs = Employee.objects.filter(company=company_of(user)).select_related("unit__branch", "unit__department", "unit__position")
+    qs = Employee.objects.filter(company=company_of(user)).select_related("unit__branch", "unit__department", "unit__position").defer("photo")
     if user.sees_whole_company:
         return qs
     if user.role == user.Role.BRANCH_MANAGER and user.branch_id:
