@@ -399,7 +399,9 @@ class OrgAndSetup(TestCase):
         self.assertIn('class="org"', html)
         self.assertIn("1 из 2 · вакансий 1", html)
         self.assertIn("AlfaXodim A.", html)
-        self.assertIn('class="tree"', self.client.get(reverse("structure") + "?view=list").content.decode())
+        lst = self.client.get(reverse("structure") + "?view=list").content.decode()
+        for part in ('class="olist"', "Filial 1", "Кому подчиняется", "AlfaXodim A.", "первый руководитель"):
+            self.assertIn(part, lst)
 
     def test_add_subordinate_and_edit_units(self):
         r = self.client.get(reverse("unit_add") + f"?parent={self.ua.pk}")

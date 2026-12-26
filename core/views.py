@@ -241,8 +241,33 @@ def structure(request):
         x.occ = len(ppl)
         x.vac = max(0, x.units - x.occ)
         x.names = [f"{e.last_name} {e.first_name[:1]}." for e in ppl[:2]] if x.units <= 2 else []
+        x.all_names = ", ".join(f"{e.last_name} {e.first_name[:1]}." for e in ppl[:4]) + (f" и ещё {len(ppl) - 4}" if len(ppl) > 4 else "")
     mode = "list" if request.GET.get("view") == "list" else "chart"
-    return render(request, "core/structure.html", {"tree": _tree(units), "mode": mode, "total": sum(x.units for x in units), "vacant": sum(x.vac for x in units), "n_pos": len(units)})
+    tree = _tree(units)
+    # Список: по филиалам, внутри филиала в порядке подчинённости, с отступом по уровню
+    groups, order = {}, []
+
+    def walk(n, depth, boss):
+        b = n["u"].branch
+        if b.pk not in groups:
+            groups[b.pk] = {"name": b.name, "rows": [], "units": 0, "occ": 0, "vac": 0}
+            order.append(b.pk)
+        g = groups[b.pk]
+        g["rows"].append({"u": n["u"], "depth": depth, "boss": boss})
+        g["units"] += n["u"].units
+        g["occ"] += n["u"].occ
+        g["vac"] += n["u"].vac
+        for c in n["kids"]:
+            walk(c, depth + 1, n["u"])
+
+    for n in tree:
+        walk(n, 0, None)
+    for g in groups.values():
+        base = min(r["depth"] for r in g["rows"])
+        for r in g["rows"]:
+            r["pad"] = str(8 + 22 * (r["depth"] - base))
+            r["sub"] = r["depth"] > base
+    return render(request, "core/structure.html", {"tree": tree, "groups": [groups[k] for k in order], "mode": mode, "total": sum(x.units for x in units), "vacant": sum(x.vac for x in units), "occ": sum(x.occ for x in units), "n_pos": len(units)})
 
 
 def _named(model, company, name):
