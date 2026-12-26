@@ -222,3 +222,28 @@ class UnitForm(forms.Form):
         if d.get("position") and d.get("reports_to") and d["position"].lower() == d["reports_to"].lower():
             self.add_error("reports_to", _("Должность не может подчиняться сама себе."))
         return d
+
+
+class CandidateForm(forms.Form):
+    full_name = forms.CharField(label=_("ФИО"), max_length=200)
+    phone = forms.CharField(label=_("Телефон"), max_length=40, required=False)
+    gender = forms.ChoiceField(label=_("Пол"), required=False, choices=[])
+    age = forms.IntegerField(label=_("Возраст"), required=False, min_value=14, max_value=80)
+    position = forms.ModelChoiceField(label=_("На какую должность"), queryset=None, required=False, empty_label=_("— не указана —"))
+    branch = forms.ModelChoiceField(label=_("Филиал"), queryset=None, required=False, empty_label=_("— не указан —"))
+    source = forms.CharField(label=_("Откуда узнал(а) о вакансии"), max_length=100, required=False)
+    next_contact = forms.DateTimeField(label=_("Когда связаться"), required=False, widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}), input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"])
+    note = forms.CharField(label=_("Заметки"), required=False, max_length=5000, widget=forms.Textarea(attrs={"rows": 4}))
+
+    def __init__(self, *a, company, public=False, **kw):
+        from .models import Branch, Position
+        super().__init__(*a, **kw)
+        self.fields["gender"].choices = [("", _("Не указан")), ("f", _("Женщина")), ("m", _("Мужчина"))]
+        pos = Position.objects.filter(company=company, units__isnull=False).distinct().order_by("name")
+        self.fields["position"].queryset = pos
+        self.fields["branch"].queryset = Branch.objects.filter(company=company).order_by("name")
+        if public:
+            for k in ("next_contact", "note"):
+                del self.fields[k]
+            self.fields["phone"].required = True
+            self.fields["position"].required = True

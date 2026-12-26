@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{{ c.full_name }} <small>({% t "Кандидат" %})</small></h1><p class="sub">{{ c.position|default:"—" }}{% if c.branch %} · {{ c.branch }}{% endif %}</p>
+<div class="ac"><a class="btn" href="{% url 'recruiting' %}">← {% t "К подбору" %}</a><a class="btn" href="{% url 'candidate_edit' c.pk %}">{% t "Изменить" %}</a>{% if c.employee_id %}<a class="btn p" href="{% url 'employee' c.employee_id %}">{% t "Открыть карточку сотрудника" %}</a>{% else %}<a class="btn p" href="{% url 'candidate_hire' c.pk %}">{% t "Оформить приём на работу" %}</a>{% endif %}</div>
+<p><span class="st {% if c.stage == 'hired' %}ok{% elif c.stage == 'rejected' or c.stage == 'reserve' %}dismissed{% else %}vac{% endif %}">{% t "Этап" %}: {{ c.get_stage_display }}</span>{% if c.overdue %} <span class="st nofile">{% t "срок контакта прошёл" %}</span>{% endif %}</p>
+<div class="grid">
+<div class="grp"><h3>{% t "Данные кандидата" %}</h3>
+<div class="kv"><span>{% t "Телефон" %}</span><b>{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% else %}—{% endif %}</b></div>
+<div class="kv"><span>{% t "Пол" %}</span><b>{{ c.get_gender_display|default:"—" }}</b></div>
+<div class="kv"><span>{% t "Возраст" %}</span><b>{{ c.age|default:"—" }}</b></div>
+<div class="kv"><span>{% t "Источник" %}</span><b>{{ c.source|default:"—" }}</b></div>
+<div class="kv"><span>{% t "Заявка" %}</span><b>{{ c.created_at|date:"d.m.Y H:i" }}</b></div>
+<div class="kv"><span>{% t "Следующий контакт" %}</span><b>{{ c.next_contact|date:"d.m.Y H:i"|default:"—" }}</b></div>
+{% if c.note %}<p style="white-space:pre-wrap;margin:8px 0 0">{{ c.note }}</p>{% endif %}</div>
+<div class="grp"><h3>{% t "Перевести на этап" %}</h3>{% if c.stage == 'hired' %}<p class="mut">{% t "Кандидат принят на работу." %}</p>{% else %}<form method="post" class="ac" style="margin-top:0">{% csrf_token %}{% for k, v in moves %}<button class="btn" name="stage" value="{{ k }}">{{ v }}</button>{% endfor %}</form>{% endif %}
+<h3 style="margin-top:14px">{% t "Заметка о звонке или встрече" %}</h3><form method="post" class="ask">{% csrf_token %}<input type="text" name="comment" maxlength="480" placeholder="{% t "Например: позвонила, придёт на собеседование в пятницу" %}" aria-label="{% t "Заметка" %}"><button class="btn">{% t "Добавить" %}</button></form></div>
+</div>
+<div class="grp" style="margin-top:14px"><h3>{% t "История" %}</h3>{% for e in events %}<div class="kv"><span>{{ e.at|date:"d.m.Y H:i" }} · {{ e.user.get_full_name|default:e.user.username|default:"—" }}</span><b>{{ e.text }}</b></div>{% empty %}<p class="mut">{% t "Событий пока нет." %}</p>{% endfor %}</div>
+{% endblock %}

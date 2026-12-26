@@ -74,6 +74,8 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 .org ul.c>li:nth-child(odd)::after{display:block;top:50%;right:-13px;left:auto;width:13px;height:0;border-left:0;border-top:1px solid #9A9A9A}
 .org ul.c>li:nth-child(even)::before{display:block;top:50%;left:-13px;right:auto;width:13px;height:0;border-top:1px solid #9A9A9A}
 .org ul.c>li:nth-child(even)::after{display:none}
+.kb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);gap:8px;overflow-x:auto;padding-bottom:10px;align-items:start}.kc{background:#F7F7F7;border:1px solid #DADADA;border-radius:3px;padding:6px;min-width:0}.kc h3{margin:0 0 6px;font:bold 13px Arial;display:flex;justify-content:space-between;gap:6px}.kc h3 a{color:#222}.kc h3 b{font-weight:normal;color:#666}
+.kcard{display:block;background:#fff;border:1px solid #D0D0D0;border-left:3px solid #E0B800;border-radius:3px;padding:6px 8px;margin-bottom:6px;color:#333}.kcard:hover{background:#FFFBE0;text-decoration:none}.kcard b{display:block;overflow-wrap:anywhere}.kcard span{display:block;font-size:12px}.kcard.late{border-left-color:#C0392B}
 .leg{margin:0 0 8px}.lg{display:inline-block;width:12px;height:10px;border:1px solid #B9B9B9;border-top:3px solid #2E9B57;margin:0 3px 0 8px;vertical-align:-1px}.lg.part{border-top-color:#E0B800}.lg.none{border-top-color:#C0392B}
 form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.f input[type=checkbox]{flex:0 0 auto;width:16px;height:16px}
 @media print{.bx .tools,.leg{display:none}.orgw{overflow:visible}}
@@ -101,8 +103,8 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
 <a href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a>
 </div>{% endif %}{% endwith %}
-<a href="{% url 'planned' 'recruiting' %}" class="{% if k == 'recruiting' %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
-{% if k == 'recruiting' %}<div class="subs"><a href="#" class="cur">{% t "Вакансии и кандидаты" %}</a></div>{% endif %}
+{% if request.user.can_edit_hr %}{% with rn='recruiting candidates candidate candidate_new candidate_edit candidate_hire' %}<a href="{% url 'recruiting' %}" class="{% if n in rn %}on{% endif %}"><i aria-hidden="true">◎</i>{% t "Подбор персонала" %}</a>
+{% if n in rn %}<div class="subs"><a href="{% url 'recruiting' %}" class="{% if n == 'recruiting' %}cur{% endif %}">{% t "Рабочий стол" %}</a><a href="{% url 'candidates' %}" class="{% if n in 'candidates candidate candidate_new candidate_edit candidate_hire' %}cur{% endif %}">{% t "Кандидаты" %}</a></div>{% endif %}{% endwith %}{% endif %}
 <a href="{% url 'planned' 'learning' %}" class="{% if k == 'learning' %}on{% endif %}"><i aria-hidden="true">✎</i>{% t "Адаптация и обучение" %}</a>
 {% if k == 'learning' %}<div class="subs"><a href="#" class="cur">{% t "Адаптация и курсы" %}</a></div>{% endif %}
 <a href="{% url 'planned' 'time' %}" class="{% if k == 'time' %}on{% endif %}"><i aria-hidden="true">◷</i>{% t "Учёт времени" %}</a>

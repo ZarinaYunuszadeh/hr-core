@@ -1,0 +1,8 @@
+{% load hrl %}<!doctype html><html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ company.name }}: {% t "анкета кандидата" %}</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px/1.45 Arial,Helvetica,sans-serif;color:#222;background:#F6F6F6}main{max-width:520px;margin:0 auto;padding:20px 16px 40px}h1{font-size:22px;margin:8px 0 4px}p.s{color:#666;margin:0 0 16px}form p{margin:0 0 12px}label{display:block;font-weight:bold;margin-bottom:4px}input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #A9A9A9;border-radius:4px;font:inherit;background:#fff}button{width:100%;min-height:48px;border:1px solid #C9A300;background:#FFDB4D;font:bold 16px Arial;border-radius:4px;cursor:pointer}.ok{background:#E3F3EA;border:1px solid #9FCFB3;padding:14px;border-radius:4px}.errorlist{color:#B00020;list-style:none;padding:0;margin:4px 0}.hp{position:absolute;left:-9999px}:focus-visible{outline:2px solid #E0B800;outline-offset:1px}.helptext{color:#777;font-size:13px}</style></head><body><main>
+<h1>{{ company.name }}</h1>
+{% if done %}<div class="ok" role="status"><b>{% t "Спасибо! Анкета отправлена." %}</b><br>{% t "Мы свяжемся с вами по указанному телефону." %}</div>
+{% elif not has_vacancies %}<p class="s">{% t "Сейчас открытых вакансий нет. Загляните позже." %}</p>
+{% else %}<p class="s">{% t "Заполните анкету, и мы свяжемся с вами." %}</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<p class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></p><button>{% t "Отправить анкету" %}</button></form>{% endif %}
+</main></body></html>

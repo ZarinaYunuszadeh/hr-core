@@ -11,13 +11,13 @@ from .i18n import t as _
 from . import scope
 from . import ai
 from . import docfill
-from .forms import SetupForm, UnitForm
+from .forms import CandidateForm, SetupForm, UnitForm
 from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, PositionForm, TemplateTextForm, TemplateUploadForm, UploadForm
+from .models import Candidate, CandidateEvent
 from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
-    "recruiting": (_("Подбор персонала"), [_("Вакансии из вакантных единиц штатного расписания"), _("База кандидатов и этапы отбора"), _("Анкета кандидата через Telegram-бот"), _("Создание приёма на работу из карточки кандидата")]),
     "learning": (_("Адаптация и обучение"), [_("Программа адаптации: 1, 2, 3 и 30-й день"), _("Курсы, уроки и тесты"), _("Назначение курсов по профилю должности"), _("Карта компетенций")]),
     "time": (_("Учёт времени"), [_("Графики работы и смены"), _("Посещаемость по дням"), _("Табель учёта рабочего времени"), _("Отпуска, больничные и заявления")]),
     "payroll": (_("Зарплата"), [_("Виды начислений и удержаний"), _("Начисление зарплаты по табелю"), _("KPI и бонусы"), _("Ведомости и расчётные листки")]),
@@ -647,6 +647,153 @@ def data_import(request):
                     messages.success(request, _("Загружено. Новых должностей: %(a)s, изменено: %(b)s, принято сотрудников: %(c)s.") % {"a": made, "b": changed, "c": hired})
                     return redirect("structure")
     return render(request, "core/import.html", {"errors": errors})
+
+
+def _candidates(user):
+    scope.require_hr(user)
+    return Candidate.objects.filter(company=scope.company_of(user)).select_related("position", "branch")
+
+
+def _cand_filters(request, qs):
+    from django.utils import timezone
+    g = request.GET
+    q, pos, br, gender = g.get("q", "").strip(), g.get("position", ""), g.get("branch", ""), g.get("gender", "")
+    if q:
+        qs = qs.filter(Q(full_name__icontains=q) | Q(phone__icontains=q))
+    if pos.isdigit():
+        qs = qs.filter(position_id=pos)
+    if br.isdigit():
+        qs = qs.filter(branch_id=br)
+    if gender in ("f", "m"):
+        qs = qs.filter(gender=gender)
+    if g.get("overdue"):
+        qs = qs.filter(next_contact__lt=timezone.now(), stage__in=Candidate.ACTIVE)
+    company = scope.company_of(request.user)
+    ctx = {"q": q, "position": pos, "branch": br, "gender": gender, "overdue": bool(g.get("overdue")),
+           "positions": Position.objects.filter(company=company, candidates__isnull=False).distinct().order_by("name"),
+           "branches": Branch.objects.filter(company=company).order_by("name")}
+    return qs, ctx
+
+
+@login_required
+def recruiting(request):
+    """Рабочий стол рекрутера: воронка по этапам, кто ждёт ответа, незакрытые вакансии."""
+    from django.utils import timezone
+    u = request.user
+    qs, ctx = _cand_filters(request, _candidates(u))
+    today = timezone.localdate()
+    cols = []
+    for key, label in Candidate.Stage.choices:
+        if key == "rejected":
+            continue
+        col = qs.filter(stage=key)
+        cols.append({"key": key, "label": label, "n": col.count(), "rows": list(col[:25])})
+    base = _candidates(u)
+    vac = sorted([x for x in scope.units_for(u) if x.vacant], key=lambda x: (-x.vacant, x.position.name))
+    ctx.update({"cols": cols, "in_work": base.filter(stage__in=Candidate.ACTIVE).count(), "new_today": base.filter(created_at__date=today).count(),
+                "interviews": base.filter(stage="interview").count(), "hired_m": base.filter(stage="hired", updated_at__date__gte=today.replace(day=1)).count(),
+                "waiting": base.filter(next_contact__lt=timezone.now(), stage__in=Candidate.ACTIVE).count(), "vacancies": vac[:8], "vac_total": sum(x.vacant for x in vac)})
+    return render(request, "core/recruiting.html", ctx)
+
+
+@login_required
+def candidates(request):
+    qs, ctx = _cand_filters(request, _candidates(request.user))
+    stage = request.GET.get("stage", "")
+    if stage in Candidate.Stage.values:
+        qs = qs.filter(stage=stage)
+    ctx.update({"rows": qs[:300], "total": qs.count(), "stage": stage, "stages": Candidate.Stage.choices})
+    return render(request, "core/candidates.html", ctx)
+
+
+def _cand_save(c, d):
+    for k in ("full_name", "phone", "gender", "age", "position", "branch", "source"):
+        setattr(c, k, d.get(k) if d.get(k) is not None else ("" if k in ("phone", "gender", "source") else None))
+    if "note" in d:
+        c.note, c.next_contact = d["note"], d["next_contact"]
+
+
+@login_required
+def candidate_edit(request, pk=None):
+    u = request.user
+    c = get_object_or_404(_candidates(u), pk=pk) if pk else None
+    company = scope.company_of(u)
+    scope.require_hr(u)
+    initial = {k: getattr(c, k) for k in ("full_name", "phone", "gender", "age", "position", "branch", "source", "note", "next_contact")} if c else {"source": _("Добавлен вручную")}
+    form = CandidateForm(request.POST or None, company=company, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        new = c is None
+        c = c or Candidate(company=company)
+        _cand_save(c, form.cleaned_data)
+        c.save()
+        CandidateEvent.objects.create(company=company, candidate=c, user=u, text=_("Кандидат добавлен") if new else _("Данные изменены"))
+        messages.success(request, _("Записано"))
+        return redirect("candidate", pk=c.pk)
+    return render(request, "core/form.html", {"form": form, "title": _("Кандидат (создание)") if not c else c.full_name, "ok": _("Записать и закрыть"), "back_url": reverse("candidate", args=[c.pk]) if c else reverse("recruiting")})
+
+
+@login_required
+def candidate(request, pk):
+    u = request.user
+    c = get_object_or_404(_candidates(u), pk=pk)
+    if request.method == "POST":
+        stage, text = request.POST.get("stage", ""), " ".join(request.POST.get("comment", "").split())[:480]
+        if stage in Candidate.Stage.values and stage != c.stage and stage != "hired":
+            old = c.get_stage_display()
+            c.stage = stage
+            c.save(update_fields=["stage", "updated_at"])
+            CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=f"{old} → {c.get_stage_display()}")
+        if text:
+            CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=text)
+        return redirect("candidate", pk=c.pk)
+    moves = [(k, v) for k, v in Candidate.Stage.choices if k not in (c.stage, "hired")]
+    return render(request, "core/candidate.html", {"c": c, "moves": moves, "events": c.events.select_related("user")[:60]})
+
+
+@login_required
+@transaction.atomic
+def candidate_hire(request, pk):
+    """Приём на работу из карточки кандидата: данные уже подставлены, остаётся выбрать штатную единицу."""
+    u = request.user
+    c = get_object_or_404(_candidates(u), pk=pk)
+    if c.employee_id:
+        return redirect("employee", pk=c.employee_id)
+    parts = c.full_name.split()
+    units = scope.units_for(u)
+    pref = units.filter(position=c.position, branch=c.branch).first() if c.position_id and c.branch_id else (units.filter(position=c.position).first() if c.position_id else None)
+    form = HireForm(request.POST or None, units=units, initial={"last_name": parts[0] if parts else "", "first_name": parts[1] if len(parts) > 1 else "", "middle_name": " ".join(parts[2:]), "phone": c.phone, "unit": pref})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        no = f"Т-{Employee.objects.filter(company=c.company).count() + 1:04d}"
+        e = Employee.objects.create(company=c.company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], status=Employee.Status.DISMISSED)
+        doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_months=d["probation_months"], author=u)
+        err = _post(request, doc)
+        if not err:
+            c.employee, c.stage = e, Candidate.Stage.HIRED
+            c.save(update_fields=["employee", "stage", "updated_at"])
+            CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=_("Оформлен приём на работу: %(n)s") % {"n": doc.number})
+            return redirect("employee", pk=e.pk)
+        form.add_error(None, err)
+    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу из кандидата"), "sub": c.full_name, "ok": _("Провести и закрыть"), "back_url": reverse("candidate", args=[c.pk])})
+
+
+def apply(request, slug):
+    """Открытая анкета кандидата: без входа в систему. Показывает только должности с вакансиями."""
+    from .models import Company
+    company = get_object_or_404(Company, slug=slug)
+    form = CandidateForm(request.POST or None, company=company, public=True)
+    open_pos = {x.position_id for x in StaffUnit.objects.filter(company=company).select_related("position") if x.vacant}
+    form.fields["position"].queryset = form.fields["position"].queryset.filter(pk__in=open_pos)
+    done = False
+    if request.method == "POST" and not request.POST.get("website") and form.is_valid():
+        c = Candidate(company=company)
+        _cand_save(c, form.cleaned_data)
+        c.source = c.source or ""
+        c.note = ""
+        c.save()
+        CandidateEvent.objects.create(company=company, candidate=c, user=None, text=_("Анкета с сайта"))
+        done = True
+    return render(request, "core/apply.html", {"form": form, "company": company, "done": done, "has_vacancies": bool(open_pos)})
 
 
 @login_required

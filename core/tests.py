@@ -129,7 +129,7 @@ class Pages(TestCase):
         u.save()
         e = hire(c, u, hr)
         self.client.force_login(hr)
-        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("unit_add", []), ("setup", []), ("data_import", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("position", [u.pk]), ("position_edit", [u.pk]), ("structure", []), ("documents", []), ("document", [e.documents.first().pk]), ("document_print", [e.documents.first().pk, "order"]), ("document_print", [e.documents.first().pk, "application"]), ("workplace", []), ("archive", []), ("assistant", []), ("tpls", []), ("tpl_upload", []), ("tpl_new", []), ("unit_add", []), ("setup", []), ("data_import", []), ("recruiting", []), ("candidates", []), ("candidate_new", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
             self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
         self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
         html = self.client.get(reverse("structure")).content.decode()
@@ -617,3 +617,72 @@ class ExcelImport(TestCase):
         r = self.client.post(reverse("data_import"), {"file": self.book([["Ofis", "", "Direktor", 1, ""]]), "replace": "1"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(StaffUnit.objects.filter(company=self.a).count(), 2)
+
+
+from .models import Candidate, CandidateEvent
+
+
+class Recruiting(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.b, self.ub, _, self.hrb = make_company("beta", units=2)
+        self.client.force_login(self.hra)
+        self.c = Candidate.objects.create(company=self.a, full_name="Karimova Lola Anvarovna", phone="+998 90 111 22 33", position=self.ua.position, branch=self.ua.branch, gender="f")
+        self.cb = Candidate.objects.create(company=self.b, full_name="BetaNomzod", position=self.ub.position)
+
+    def test_board_and_list_are_scoped(self):
+        for name in ("recruiting", "candidates"):
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertIn("Karimova Lola", html)
+            self.assertNotIn("BetaNomzod", html)
+        self.assertEqual(self.client.get(reverse("candidate", args=[self.cb.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("candidate", args=[self.cb.pk]), {"stage": "reserve"}).status_code, 404)
+        self.assertIn("нужно ещё: 2", self.client.get(reverse("recruiting")).content.decode())
+
+    def test_add_move_comment_and_filters(self):
+        r = self.client.post(reverse("candidate_new"), {"full_name": "Yangi Nomzod", "phone": "901234567", "gender": "m", "age": 22, "position": self.ua.position.pk, "branch": self.ua.branch.pk, "source": "hh.uz", "next_contact": "2020-01-01T10:00"})
+        n = Candidate.objects.get(full_name="Yangi Nomzod")
+        self.assertRedirects(r, reverse("candidate", args=[n.pk]))
+        self.assertTrue(n.overdue)
+        self.client.post(reverse("candidate", args=[n.pk]), {"stage": "interview", "comment": "Juma kuni keladi"})
+        n.refresh_from_db()
+        self.assertEqual((n.stage, n.events.count()), ("interview", 3))
+        self.client.post(reverse("candidate", args=[n.pk]), {"stage": "hired"})
+        n.refresh_from_db()
+        self.assertEqual(n.stage, "interview")
+        self.assertIn("Yangi Nomzod", self.client.get(reverse("candidates") + "?overdue=1&gender=m&q=9012").content.decode())
+        self.assertNotIn("Yangi Nomzod", self.client.get(reverse("candidates") + "?stage=new").content.decode())
+
+    def test_hire_from_candidate_creates_employee_by_document(self):
+        html = self.client.get(reverse("candidate_hire", args=[self.c.pk])).content.decode()
+        self.assertIn('value="Karimova"', html)
+        r = self.client.post(reverse("candidate_hire", args=[self.c.pk]), {"last_name": "Karimova", "first_name": "Lola", "middle_name": "Anvarovna", "phone": self.c.phone, "unit": self.ua.pk, "date": "2026-12-26", "probation_months": 3})
+        self.c.refresh_from_db()
+        e = self.c.employee
+        self.assertRedirects(r, reverse("employee", args=[e.pk]))
+        self.assertEqual((self.c.stage, e.status, e.unit, e.documents.count()), ("hired", Employee.Status.PROBATION, self.ua, 1))
+        self.assertRedirects(self.client.get(reverse("candidate_hire", args=[self.c.pk])), reverse("employee", args=[e.pk]))
+
+    def test_recruiting_is_hr_only(self):
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        for name, args in (("recruiting", []), ("candidates", []), ("candidate", [self.c.pk]), ("candidate_new", []), ("candidate_hire", [self.c.pk])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
+
+    def test_public_application_form(self):
+        self.client.logout()
+        url = reverse("apply", args=["alfa"])
+        html = self.client.get(url).content.decode()
+        self.assertIn("Sotuvchi", html)
+        self.assertNotIn("Karimova", html)
+        ok = {"full_name": "Sayt Nomzodi", "phone": "+998901112233", "position": self.ua.position.pk}
+        self.assertIn("Анкета отправлена", self.client.post(url, ok).content.decode())
+        c = Candidate.objects.get(full_name="Sayt Nomzodi")
+        self.assertEqual((c.company, c.stage, c.note), (self.a, "new", ""))
+        self.client.post(url, {**ok, "full_name": "Bot", "website": "http://spam"})
+        self.client.post(url, {"full_name": "Telefonsiz", "position": self.ua.position.pk})
+        self.client.post(url, {**ok, "full_name": "Begona lavozim", "position": self.ub.position.pk})
+        self.assertEqual(Candidate.objects.filter(company=self.a).count(), 2)
+        self.assertEqual(self.client.get(reverse("apply", args=["yoq"])).status_code, 404)
+        hire(self.a, self.ua, self.hra, name="A1"); hire(self.a, self.ua, self.hra, name="A2"); hire(self.a, self.ua2, self.hra, name="A3")
+        self.assertIn("открытых вакансий нет", self.client.get(url).content.decode())

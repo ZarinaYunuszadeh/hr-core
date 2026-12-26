@@ -297,3 +297,60 @@ class Template(CompanyOwned):
     def fillable(self):
         """Можно ли подставить данные сотрудника: текст и DOCX да, PDF и картинки нет."""
         return not self.is_file or self.filename.lower().endswith(".docx")
+
+
+class Candidate(CompanyOwned):
+    """Кандидат в подборе персонала. При приёме на работу связывается с карточкой сотрудника."""
+
+    class Stage(models.TextChoices):
+        NEW = "new", _("Новая заявка")
+        CONTACTED = "contacted", _("Связались")
+        SCREENING = "screening", _("Отбор")
+        INTERVIEW = "interview", _("Собеседование")
+        TRIAL = "trial", _("Пробный период")
+        HIRED = "hired", _("Принят на работу")
+        RESERVE = "reserve", _("Резерв")
+        REJECTED = "rejected", _("Отказ")
+
+    class Gender(models.TextChoices):
+        FEMALE = "f", _("Женщина")
+        MALE = "m", _("Мужчина")
+        UNKNOWN = "", _("Не указан")
+
+    ACTIVE = ["new", "contacted", "screening", "interview", "trial"]
+
+    full_name = models.CharField(_("ФИО"), max_length=200)
+    phone = models.CharField(_("Телефон"), max_length=40, blank=True)
+    gender = models.CharField(_("Пол"), max_length=1, choices=Gender.choices, blank=True)
+    age = models.PositiveSmallIntegerField(_("Возраст"), null=True, blank=True)
+    position = models.ForeignKey(Position, null=True, blank=True, on_delete=models.SET_NULL, related_name="candidates", verbose_name=_("Должность"))
+    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name="candidates", verbose_name=_("Филиал"))
+    stage = models.CharField(_("Этап"), max_length=20, choices=Stage.choices, default=Stage.NEW)
+    source = models.CharField(_("Источник"), max_length=100, blank=True)
+    note = models.TextField(_("Заметки"), blank=True)
+    next_contact = models.DateTimeField(_("Следующий контакт"), null=True, blank=True)
+    employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name="candidates")
+    external_id = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["company", "stage"])]
+
+    def __str__(self):
+        return self.full_name
+
+    @property
+    def overdue(self):
+        return bool(self.next_contact and self.stage in self.ACTIVE and self.next_contact < timezone.now())
+
+
+class CandidateEvent(CompanyOwned):
+    candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE, related_name="events")
+    user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
+    text = models.CharField(max_length=500)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
