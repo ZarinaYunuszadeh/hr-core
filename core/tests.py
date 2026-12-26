@@ -145,3 +145,14 @@ class Pages(TestCase):
         self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "+998 90"})
         e.refresh_from_db()
         self.assertEqual(e.phone, "+998 90")
+
+
+class Login(TestCase):
+    def test_login_tolerates_spaces_and_case(self):
+        c, u, u2, hr = make_company("alfa")
+        hr.set_password("Abc+/=123")
+        hr.save()
+        for name, pw, ok in [("alfa_hr", "Abc+/=123", True), (" Alfa_HR ", " Abc+/=123\n", True), ("alfa_hr", "wrong", False)]:
+            self.client.logout()
+            r = self.client.post(reverse("login"), {"username": name, "password": pw})
+            self.assertEqual(r.status_code, 302 if ok else 200, name)

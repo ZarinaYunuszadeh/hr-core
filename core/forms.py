@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from .models import StaffUnit
@@ -40,3 +41,16 @@ class DismissForm(forms.Form):
 class EmployeeForm(forms.Form):
     phone = forms.CharField(label=_("Телефон"), max_length=30, required=False)
     birth_date = forms.DateField(label=_("Дата рождения"), required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+
+
+class LoginForm(AuthenticationForm):
+    """Вход, устойчивый к мелким ошибкам ввода: пробелы по краям и регистр логина."""
+
+    def clean(self):
+        u = self.cleaned_data.get("username")
+        pw = self.cleaned_data.get("password")
+        if u:
+            self.cleaned_data["username"] = u.strip().lower()
+        if pw and pw != pw.strip():
+            self.cleaned_data["password"] = pw.strip()
+        return super().clean()
