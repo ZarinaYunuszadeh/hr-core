@@ -156,6 +156,8 @@
 "Задач нет: всё заполнено.": "No tasks: everything is filled in.",
 "Закупки": "Purchasing",
 "Зал": "Front of house",
+"Заменить нельзя: по сотрудникам уже есть другие документы или файлы. Снимите галочку, и файл добавится к текущей структуре.": "Cannot replace: employees already have other documents or files. Untick the box and the file will be added to the current structure.",
+"Заменить структуру и сотрудников этим файлом (пока по сотрудникам нет других документов и файлов)": "Replace the structure and employees with this file (while employees have no other documents or files)",
 "Заменить структуру нельзя: в компании уже есть сотрудники. Снимите галочку, и файл добавится к текущей структуре.": "The structure cannot be replaced: the company already has employees. Untick the box and the file will be added to the current structure.",
 "Заменить текущую структуру этим файлом (только пока нет сотрудников)": "Replace the current structure with this file (only while there are no employees)",
 "Заместитель директора": "Deputy director",

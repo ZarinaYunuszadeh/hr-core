@@ -4,7 +4,7 @@
 <div class="grid">
 <div class="grp"><h3>{% t "Шаг 1. Скачайте образец" %}</h3><p>{% t "В файле два листа: «Структура» и «Сотрудники». Заполните их своими данными." %}</p><div class="ac"><a class="btn" href="{% url 'import_template' %}">{% t "Скачать образец" %}</a></div></div>
 <div class="grp"><h3>{% t "Шаг 2. Загрузите заполненный файл" %}</h3><form method="post" enctype="multipart/form-data">{% csrf_token %}<p><input type="file" name="file" accept=".xlsx" aria-label="{% t "Файл Excel" %}" required></p>
-<p><label><input type="checkbox" name="replace" value="1"> {% t "Заменить текущую структуру этим файлом (только пока нет сотрудников)" %}</label></p>
+<p><label><input type="checkbox" name="replace" value="1"> {% t "Заменить структуру и сотрудников этим файлом (пока по сотрудникам нет других документов и файлов)" %}</label></p>
 <p><label>{% t "Название компании (если нужно изменить)" %}: <input type="text" name="company" maxlength="200"></label></p><div class="ac"><button class="btn p">{% t "Загрузить" %}</button></div></form></div>
 </div>
 <p class="note">{% t "Программа сначала проверяет весь файл. Если есть хоть одна ошибка, она покажет номер строки и ничего не запишет. Повторная загрузка того же файла не создаёт дублей должностей." %}</p>

@@ -156,6 +156,8 @@
 "Задач нет: всё заполнено.": "Vazifa yo‘q: hammasi to‘ldirilgan.",
 "Закупки": "Xaridlar",
 "Зал": "Zal",
+"Заменить нельзя: по сотрудникам уже есть другие документы или файлы. Снимите галочку, и файл добавится к текущей структуре.": "Almashtirib bo‘lmaydi: xodimlar bo‘yicha boshqa hujjat yoki fayllar bor. Belgini olib tashlang, fayl hozirgi tuzilmaga qo‘shiladi.",
+"Заменить структуру и сотрудников этим файлом (пока по сотрудникам нет других документов и файлов)": "Tuzilma va xodimlarni shu fayl bilan almashtirish (xodimlar bo‘yicha boshqa hujjat va fayl yo‘q paytda)",
 "Заменить структуру нельзя: в компании уже есть сотрудники. Снимите галочку, и файл добавится к текущей структуре.": "Tuzilmani almashtirib bo‘lmaydi: kompaniyada allaqachon xodimlar bor. Belgini olib tashlang, fayl hozirgi tuzilmaga qo‘shiladi.",
 "Заменить текущую структуру этим файлом (только пока нет сотрудников)": "Hozirgi tuzilmani shu fayl bilan almashtirish (faqat xodimlar yo‘q paytda)",
 "Заместитель директора": "Direktor o‘rinbosari",

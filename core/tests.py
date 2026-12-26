@@ -398,7 +398,7 @@ class OrgAndSetup(TestCase):
         html = self.client.get(reverse("structure")).content.decode()
         self.assertIn('class="org"', html)
         self.assertIn("1 из 2 · вакансий 1", html)
-        self.assertIn("AlfaXodim A.", html)
+        self.assertIn("AlfaXodim A", html)
         lst = self.client.get(reverse("structure") + "?view=list").content.decode()
         for part in ('class="olist"', "Filial 1", "Кому подчиняется", "AlfaXodim A.", "первый руководитель"):
             self.assertIn(part, lst)
@@ -609,9 +609,18 @@ class ExcelImport(TestCase):
         self.assertEqual(self.a.name, "Yangi nom")
         self.assertEqual(sorted(StaffUnit.objects.filter(company=self.a).values_list("position__name", flat=True)), ["Direktor", "Menejer"])
         self.assertEqual(StaffUnit.objects.filter(company=self.b).count(), 2)
+        # повторная замена сразу после загрузки разрешена: меняем и структуру, и сотрудников
+        emps2 = [["Yangi", "Rahbar", "", "", "", "Ofis", "Rahbariyat", "Direktor", "01.03.2024"], ["Bir", "Menejer", "", "", "", "Ofis", "Savdo", "Menejer", "01.03.2024"]]
+        self.assertRedirects(self.client.post(reverse("data_import"), {"file": self.book(struct, emps2), "replace": "1"}), reverse("structure"))
+        self.assertEqual(sorted(Employee.objects.filter(company=self.a).values_list("last_name", flat=True)), ["Bir", "Yangi"])
+        self.assertEqual(HRDocument.objects.filter(company=self.a).count(), 2)
+        # после любого другого документа замена запрещена
+        e = Employee.objects.get(company=self.a, last_name="Bir")
+        HRDocument(company=self.a, number=HRDocument.next_number(self.a), kind="dismissal", date=date(2026, 12, 20), employee=e, reason="x", author=self.hra).post()
         html = self.client.post(reverse("data_import"), {"file": self.book(struct), "replace": "1"}).content.decode()
-        self.assertIn("Заменить структуру нельзя", html)
-        self.assertEqual(StaffUnit.objects.filter(company=self.a).count(), 2)
+        self.assertIn("Заменить нельзя", html)
+        self.assertEqual(Employee.objects.filter(company=self.a).count(), 2)
+        self.assertEqual(Employee.objects.filter(company=self.b).count(), 0)
 
     def test_replace_with_bad_file_keeps_old_structure(self):
         r = self.client.post(reverse("data_import"), {"file": self.book([["Ofis", "", "Direktor", 1, ""]]), "replace": "1"})

@@ -241,7 +241,8 @@ def structure(request):
         ppl = people.get(x.pk, [])
         x.occ = len(ppl)
         x.vac = max(0, x.units - x.occ)
-        x.names = [f"{e.last_name} {e.first_name[:1]}." for e in ppl[:2]] if x.units <= 2 else []
+        x.names = [f"{e.last_name} {e.first_name}" for e in ppl[:20]]
+        x.more = max(0, len(ppl) - 20)
         x.all_names = ", ".join(f"{e.last_name} {e.first_name[:1]}." for e in ppl[:4]) + (" " + _("и ещё") + f" {len(ppl) - 4}" if len(ppl) > 4 else "")
     mode = "list" if request.GET.get("view") == "list" else "chart"
     tree = _tree(units)
@@ -593,6 +594,24 @@ def archive(request):
     return render(request, "core/archive.html", {"rows": qs[:300], "q": q})
 
 
+def _initial_load_only(company):
+    """Компания ещё в состоянии первичной загрузки: у каждого сотрудника только приём, файлов и других документов нет."""
+    emps = Employee.objects.filter(company=company)
+    if not emps.exists():
+        return True
+    docs = HRDocument.objects.filter(company=company)
+    return (not docs.exclude(kind=HRDocument.Kind.HIRE).exists() and docs.count() == emps.count()
+            and not Attachment.objects.filter(company=company).exists() and not emps.filter(status=Employee.Status.DISMISSED).exists())
+
+
+def _wipe_initial_load(company):
+    HRDocument.objects.filter(company=company).delete()
+    Employee.objects.filter(company=company).delete()
+    StaffUnit.objects.filter(company=company).delete()
+    for m in (Position, Department, Branch):
+        m.objects.filter(company=company).delete()
+
+
 @login_required
 def import_template(request):
     from . import importer
@@ -615,16 +634,14 @@ def data_import(request):
             errors = [_("Файл больше 3 МБ. Разделите его на части.")]
         else:
             replace = bool(request.POST.get("replace"))
-            if replace and Employee.objects.filter(company=company).exists():
-                errors = [_("Заменить структуру нельзя: в компании уже есть сотрудники. Снимите галочку, и файл добавится к текущей структуре.")]
+            if replace and not _initial_load_only(company):
+                errors = [_("Заменить нельзя: по сотрудникам уже есть другие документы или файлы. Снимите галочку, и файл добавится к текущей структуре.")]
                 return render(request, "core/import.html", {"errors": errors})
             name = " ".join(request.POST.get("company", "").split())[:200]
             try:
                 with transaction.atomic():
                     if replace:
-                        StaffUnit.objects.filter(company=company).delete()
-                        for m in (Position, Department, Branch):
-                            m.objects.filter(company=company).delete()
+                        _wipe_initial_load(company)
                     struct, emps, errors = importer.parse(f.read(), company)
                     if errors:
                         transaction.set_rollback(True)
@@ -634,9 +651,7 @@ def data_import(request):
                 try:
                     with transaction.atomic():
                         if replace:
-                            StaffUnit.objects.filter(company=company).delete()
-                            for m in (Position, Department, Branch):
-                                m.objects.filter(company=company).delete()
+                            _wipe_initial_load(company)
                         if name:
                             company.name = name
                             company.save(update_fields=["name"])
