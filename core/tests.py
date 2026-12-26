@@ -599,3 +599,21 @@ class ExcelImport(TestCase):
         self.client.force_login(m)
         self.assertEqual(self.client.get(reverse("data_import")).status_code, 403)
         self.assertEqual(self.client.get(reverse("import_template")).status_code, 403)
+
+    def test_replace_structure_and_rename_company(self):
+        struct = [["Ofis", "Rahbariyat", "Direktor", 1, ""], ["Ofis", "Savdo", "Menejer", 2, "Direktor"]]
+        emps = [["Aliyeva", "Nodira", "", "", "", "Ofis", "Rahbariyat", "Direktor", "01.02.2024"]]
+        r = self.client.post(reverse("data_import"), {"file": self.book(struct, emps), "replace": "1", "company": "Yangi nom"})
+        self.assertRedirects(r, reverse("structure"))
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.name, "Yangi nom")
+        self.assertEqual(sorted(StaffUnit.objects.filter(company=self.a).values_list("position__name", flat=True)), ["Direktor", "Menejer"])
+        self.assertEqual(StaffUnit.objects.filter(company=self.b).count(), 2)
+        html = self.client.post(reverse("data_import"), {"file": self.book(struct), "replace": "1"}).content.decode()
+        self.assertIn("Заменить структуру нельзя", html)
+        self.assertEqual(StaffUnit.objects.filter(company=self.a).count(), 2)
+
+    def test_replace_with_bad_file_keeps_old_structure(self):
+        r = self.client.post(reverse("data_import"), {"file": self.book([["Ofis", "", "Direktor", 1, ""]]), "replace": "1"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(StaffUnit.objects.filter(company=self.a).count(), 2)

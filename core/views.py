@@ -614,10 +614,32 @@ def data_import(request):
         elif f.size > importer.MAX_SIZE:
             errors = [_("Файл больше 3 МБ. Разделите его на части.")]
         else:
-            struct, emps, errors = importer.parse(f.read(), company)
+            replace = bool(request.POST.get("replace"))
+            if replace and Employee.objects.filter(company=company).exists():
+                errors = [_("Заменить структуру нельзя: в компании уже есть сотрудники. Снимите галочку, и файл добавится к текущей структуре.")]
+                return render(request, "core/import.html", {"errors": errors})
+            name = " ".join(request.POST.get("company", "").split())[:200]
+            try:
+                with transaction.atomic():
+                    if replace:
+                        StaffUnit.objects.filter(company=company).delete()
+                        for m in (Position, Department, Branch):
+                            m.objects.filter(company=company).delete()
+                    struct, emps, errors = importer.parse(f.read(), company)
+                    if errors:
+                        transaction.set_rollback(True)
+            except ValidationError as e:
+                errors = ["; ".join(e.messages)]
             if not errors:
                 try:
                     with transaction.atomic():
+                        if replace:
+                            StaffUnit.objects.filter(company=company).delete()
+                            for m in (Position, Department, Branch):
+                                m.objects.filter(company=company).delete()
+                        if name:
+                            company.name = name
+                            company.save(update_fields=["name"])
                         made, changed, hired = importer.apply(company, u, struct, emps)
                 except ValidationError as e:
                     errors = ["; ".join(e.messages)]
