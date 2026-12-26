@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from . import scope
@@ -30,25 +31,82 @@ def _post(request, doc):
     return None
 
 
+MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"]
+
+
+def _line(labels, values):
+    """SVG-график из реальных значений."""
+    w, h, pad = 320, 120, 18
+    mx, mn = max(values), min(values)
+    span = (mx - mn) or 1
+    step = (w - 2 * pad) / max(1, len(values) - 1)
+    pts = [(round(pad + i * step, 1), round(h - pad - (v - mn) / span * (h - 2 * pad - 14), 1)) for i, v in enumerate(values)]
+    return {"w": w, "h": h, "poly": " ".join(f"{x},{y}" for x, y in pts), "ly": str(h - 1), "pts": [{"x": str(x), "y": str(y), "ty": str(round(y - 8, 1)), "v": str(v), "l": l} for (x, y), v, l in zip(pts, values, labels)]}
+
+
+def _donut(parts):
+    import math
+    total = sum(p[1] for p in parts) or 1
+    c, off, segs = 2 * math.pi * 40, 0, []
+    for name, val, color in parts:
+        ln = val / total * c
+        segs.append({"name": name, "val": val, "color": color, "dash": f"{ln:.2f} {c - ln:.2f}", "off": f"{-off:.2f}"})
+        off += ln
+    return {"segs": segs, "total": sum(p[1] for p in parts)}
+
+
 @login_required
 def home(request):
+    from datetime import date, timedelta
+    from django.utils import timezone
     u = request.user
     if u.role == u.Role.EMPLOYEE:
         return redirect("employee", pk=u.employee_id) if u.employee_id else render(request, "core/empty.html")
-    emps = scope.employees_for(u).exclude(status=Employee.Status.DISMISSED)
+    all_emps = list(scope.employees_for(u))
+    emps = [e for e in all_emps if e.status != Employee.Status.DISMISSED]
     units = list(scope.units_for(u))
+    today = timezone.localdate()
+    m0 = today.replace(day=1)
+    total, t_units = len(emps), sum(x.units for x in units)
+    vacant = sum(x.vacant for x in units)
+    probation = [e for e in emps if e.status == Employee.Status.PROBATION]
+    hired_m = sum(1 for e in all_emps if e.hired_on and e.hired_on >= m0)
+    fired_m = sum(1 for e in all_emps if e.dismissed_on and e.dismissed_on >= m0)
+    no_phone = sum(1 for e in emps if not e.phone)
+    no_birth = sum(1 for e in emps if not e.birth_date)
     by_branch = {}
     for x in units:
         by_branch[x.branch.name] = by_branch.get(x.branch.name, 0) + x.occupied
+    mxb = max(by_branch.values(), default=1) or 1
+    # численность на конец каждого из последних 6 месяцев: из дат приёма и увольнения
+    labels, values, d = [], [], m0
+    ends = []
+    for _i in range(6):
+        nxt = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+        ends.append((d, min(nxt - timedelta(days=1), today)))
+        d = (d - timedelta(days=1)).replace(day=1)
+    for start, end in reversed(ends):
+        labels.append(MONTHS[start.month - 1])
+        values.append(sum(1 for e in all_emps if e.hired_on and e.hired_on <= end and (not e.dismissed_on or e.dismissed_on > end)))
+    tasks = []
+    if probation:
+        tasks.append((f"Испытательный срок: {len(probation)}", "Проверьте сроки и примите решение", reverse("employees") + "?status=probation"))
+    if vacant:
+        tasks.append((f"Вакантные штатные единицы: {vacant}", "Откройте штатное расписание", reverse("staff")))
+    if no_phone:
+        tasks.append((f"Карточки без телефона: {no_phone}", "Заполните личные данные сотрудников", reverse("employees")))
+    if no_birth:
+        tasks.append((f"Карточки без даты рождения: {no_birth}", "Заполните личные данные сотрудников", reverse("employees")))
+    avg = (values[-1] + values[-2]) / 2 if len(values) > 1 and (values[-1] + values[-2]) else 0
     ctx = {
-        "total": emps.count(),
-        "probation": emps.filter(status=Employee.Status.PROBATION).count(),
-        "units": sum(x.units for x in units),
-        "vacant": sum(x.vacant for x in units),
-        "vacancies": [x for x in units if x.vacant],
-        "docs": scope.documents_for(u)[:8],
-        "by_branch": sorted(by_branch.items()),
-        "probationers": emps.filter(status=Employee.Status.PROBATION)[:8],
+        "today": today, "total": total, "probation": len(probation), "units": t_units, "vacant": vacant,
+        "hired_m": hired_m, "fired_m": fired_m, "fill": round(total / t_units * 100) if t_units else 0,
+        "docs_m": scope.documents_for(u).filter(date__gte=m0).count(),
+        "tasks": tasks, "docs": scope.documents_for(u)[:6],
+        "by_branch": [(n, c, round(c / mxb * 100)) for n, c in sorted(by_branch.items())],
+        "donut": _donut([("Работает", total - len(probation), "#3A9D5D"), ("Испытательный срок", len(probation), "#F2C230"), ("Вакантно", vacant, "#CCCCCC")]),
+        "line": _line(labels, values),
+        "turnover": f"{fired_m / avg * 100:.1f}".replace(".", ",") if avg else "0",
     }
     return render(request, "core/home.html", ctx)
 

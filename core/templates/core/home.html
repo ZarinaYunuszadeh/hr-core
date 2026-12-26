@@ -1,10 +1,22 @@
 {% extends "core/base.html" %}{% block body %}
-<h1>Начальная страница</h1>
+<h1>Начальная страница</h1><p class="sub">Сегодня {{ today|date:"d.m.Y" }} · расчётный период: {{ today|date:"F Y" }}</p>
 <div class="ac">{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'hire' %}">Приём на работу</a>{% endif %}<a class="btn" href="{% url 'staff' %}">Штатное расписание</a><a class="btn" href="{% url 'reports' %}">Штатные сотрудники</a></div>
-<div class="grid g4"><a class="kpi hl" href="{% url 'employees' %}"><span>Всего сотрудников</span><b>{{ total }}</b></a><a class="kpi" href="{% url 'employees' %}?status=probation"><span>Испытательный срок</span><b>{{ probation }}</b></a><a class="kpi" href="{% url 'staff' %}"><span>Штатных единиц</span><b>{{ units }}</b></a><a class="kpi" href="{% url 'staff' %}"><span>Вакантно</span><b>{{ vacant }}</b></a></div>
-<div class="grid">
-<div class="grp"><h3>Вакантные штатные единицы</h3>{% for u in vacancies %}<div class="kv"><span>{{ u.branch }} · {{ u.position }}</span><b>{{ u.vacant }}</b></div>{% empty %}<p class="mut">Вакантных единиц нет.</p>{% endfor %}</div>
+<div class="grid g4">
+<a class="kpi hl" href="{% url 'employees' %}"><span>Всего сотрудников</span><b>{{ total }}</b><em>штат: {{ units }} ед.</em></a>
+<a class="kpi" href="{% url 'staff' %}"><span>Открытые вакансии</span><b>{{ vacant }}</b><em>вакантные единицы</em></a>
+<a class="kpi" href="{% url 'employees' %}?status=probation"><span>Испытательный срок</span><b>{{ probation }}</b><em>до 3 месяцев</em></a>
+<a class="kpi" href="{% url 'staff' %}"><span>Укомплектованность</span><b>{{ fill }}%</b><em>занято / штат</em></a>
+<a class="kpi" href="{% url 'documents' %}"><span>Принято за месяц</span><b>{{ hired_m }}</b><em>с 1-го числа</em></a>
+<a class="kpi" href="{% url 'documents' %}"><span>Уволено за месяц</span><b>{{ fired_m }}</b><em>с 1-го числа</em></a>
+<a class="kpi" href="{% url 'documents' %}"><span>Документов за месяц</span><b>{{ docs_m }}</b><em>кадровые документы</em></a>
+<a class="kpi" href="{% url 'reports' %}"><span>Текучесть за месяц</span><b>{{ turnover }}%</b><em>уволено / средняя численность</em></a>
+</div>
+<div class="grid g3">
+<div class="grp"><h3>Мои задачи</h3>{% for t, s, url in tasks %}<div class="task"><div><a href="{{ url }}">{{ t }}</a><span class="mut">{{ s }}</span></div><a class="btn" href="{{ url }}">Открыть</a></div>{% empty %}<p class="mut">Задач нет: всё заполнено.</p>{% endfor %}</div>
+<div class="grp"><h3>Состав штата</h3><div class="dn"><svg viewBox="0 0 100 100" width="120" height="120" role="img" aria-label="Состав штата">{% for s in donut.segs %}<circle cx="50" cy="50" r="40" fill="none" stroke="{{ s.color }}" stroke-width="14" stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.off }}" transform="rotate(-90 50 50)"/>{% endfor %}<text x="50" y="55" text-anchor="middle" font-size="17" fill="#333">{{ donut.total }}</text></svg><ul>{% for s in donut.segs %}<li><i style="background:{{ s.color }}"></i>{{ s.name }}<b>{{ s.val }}</b></li>{% endfor %}</ul></div></div>
+<div class="grp"><h3>Сотрудники по филиалам</h3>{% for name, cnt, pct in by_branch %}<div class="hb"><span>{{ name }}</span><div><i style="width:{{ pct }}%"></i></div><b>{{ cnt }}</b></div>{% endfor %}</div>
+</div>
+<div class="grid" style="margin-top:16px">
+<div class="grp"><h3>Динамика численности</h3><svg viewBox="0 0 {{ line.w }} {{ line.h }}" width="100%" style="max-height:220px" role="img" aria-label="Динамика численности"><polyline fill="none" stroke="#2E8B57" stroke-width="2" points="{{ line.poly }}"/>{% for p in line.pts %}<circle cx="{{ p.x }}" cy="{{ p.y }}" r="3" fill="#fff" stroke="#2E8B57" stroke-width="2"/><text x="{{ p.x }}" y="{{ p.ty }}" font-size="10" text-anchor="middle" fill="#333">{{ p.v }}</text><text x="{{ p.x }}" y="{{ line.ly }}" font-size="9" text-anchor="middle" fill="#777">{{ p.l }}</text>{% endfor %}</svg><p class="mut">Численность на конец месяца, по датам приёма и увольнения.</p></div>
 <div class="grp"><h3>Последние кадровые документы</h3>{% for d in docs %}<div class="kv"><span>{{ d.date|date:"d.m.Y" }} · {{ d.number }} · {{ d.get_kind_display }}</span><b><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></b></div>{% empty %}<p class="mut">Документов пока нет.</p>{% endfor %}</div>
-<div class="grp"><h3>Сотрудники по филиалам</h3>{% for name, cnt in by_branch %}<div class="hb"><span>{{ name }}</span><div><i style="width:{% widthratio cnt total 100 %}%"></i></div><b>{{ cnt }}</b></div>{% endfor %}</div>
-<div class="grp"><h3>На испытательном сроке</h3>{% for e in probationers %}<div class="kv"><span><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></span><b>с {{ e.hired_on|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">Никого нет.</p>{% endfor %}</div>
 </div>{% endblock %}
