@@ -77,7 +77,9 @@ form.f p{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8
 .leg{margin:0 0 8px}.lg{display:inline-block;width:12px;height:10px;border:1px solid #B9B9B9;border-top:3px solid #2E9B57;margin:0 3px 0 8px;vertical-align:-1px}.lg.part{border-top-color:#E0B800}.lg.none{border-top-color:#C0392B}
 form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.f input[type=checkbox]{flex:0 0 auto;width:16px;height:16px}
 @media print{.bx .tools,.leg{display:none}.orgw{overflow:visible}}
-.lng{display:flex;gap:0}.lng button{min-height:26px;padding:0 8px;border:1px solid #C9B74A;background:#FFF9D6;cursor:pointer;margin-left:-1px}.lng button:first-of-type{border-radius:3px 0 0 3px;margin-left:0}.lng button:last-of-type{border-radius:0 3px 3px 0}.lng button.on{background:#FFDB4D;font-weight:bold}
+.lng{position:relative}.lng summary{list-style:none;cursor:pointer;width:30px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid #C9B74A;border-radius:3px;background:#FFF9D6;font-size:16px}.lng summary::-webkit-details-marker{display:none}.lng summary:hover,.lng[open] summary{background:#FFDB4D}
+.lng form{position:absolute;right:0;top:32px;z-index:20;display:flex;flex-direction:column;gap:0;min-width:140px;background:#fff;border:1px solid #B9B9B9;border-radius:3px;box-shadow:0 4px 12px rgba(0,0,0,.18);padding:4px 0;margin:0}
+.lng form button{border:0;background:none;text-align:left;padding:7px 12px;min-height:32px;cursor:pointer;font-size:13px}.lng form button:hover{background:#FFFBE0}.lng form button.on{font-weight:bold;background:#FFF3B5}
 .flds code{display:inline-block;background:#FFF9D6;border:1px solid #E9D676;border-radius:3px;padding:1px 6px;margin:0 4px 6px 0;font:12px Consolas,monospace}
 @media print{.sys,.secs,.fn,.ac,.fb{display:none !important}}
 </style></head><body>
@@ -85,7 +87,7 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 <div class="sys"><b class="t">{{ request.user.company.name|default:"HR" }}{% t ": кадры и зарплата" %}</b><span class="sp"></span>
 <form method="get" action="{% url 'employees' %}"><input type="search" name="q" placeholder="{% t "Поиск сотрудника" %}" aria-label="{% t "Поиск сотрудника" %}"></form>
 <span>{{ request.user.get_full_name|default:request.user.username }} ({{ request.user.get_role_display }})</span>
-<form method="post" action="{% url 'set_language' %}" class="lng" aria-label="Язык / Til / Language">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button name="language" value="uz" class="{% if LANGUAGE_CODE == 'uz' %}on{% endif %}" lang="uz">O‘z</button><button name="language" value="ru" class="{% if LANGUAGE_CODE == 'ru' %}on{% endif %}" lang="ru">Рус</button><button name="language" value="en" class="{% if LANGUAGE_CODE == 'en' %}on{% endif %}" lang="en">Eng</button></form>
+<details class="lng"><summary aria-label="Язык / Til / Language" title="Til / Язык / Language"><span aria-hidden="true">🌐</span></summary><form method="post" action="{% url 'set_language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button name="language" value="uz" class="{% if LANGUAGE_CODE == 'uz' %}on{% endif %}" lang="uz">O‘zbekcha</button><button name="language" value="ru" class="{% if LANGUAGE_CODE == 'ru' %}on{% endif %}" lang="ru">Русский</button><button name="language" value="en" class="{% if LANGUAGE_CODE == 'en' %}on{% endif %}" lang="en">English</button></form></details>
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">{% t "Выход" %}</button></form></div>
 <div class="wrap"><nav class="secs" aria-label="{% t "Разделы" %}">
 <a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><i aria-hidden="true">⌂</i>{% t "Главное" %}</a>
@@ -114,4 +116,5 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 {% if n in 'audit setup' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a></div>{% endif %}{% endif %}
 </nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
 {% endwith %}{% else %}{% block anon %}{% endblock %}{% endif %}
+<script>document.addEventListener("click",function(e){document.querySelectorAll("details.lng[open]").forEach(function(d){if(!d.contains(e.target))d.removeAttribute("open")})})</script>
 </body></html>
