@@ -1,27 +1,29 @@
-"""Namuna kompaniya: hamma ism va raqam o‘ylab topilgan."""
+"""Демо-компания: все имена и цифры вымышлены."""
 from datetime import date
 from django.core.management.base import BaseCommand
 from core.models import Branch, Company, Department, Employee, HRDocument, Position, StaffUnit, User
 
-PLAN = [("Markaziy do‘kon", "Savdo", [("Do‘kon menejeri", 1, None), ("Kassir", 2, "Do‘kon menejeri"), ("Sotuvchi", 6, "Do‘kon menejeri")]),
-        ("Shahar filiali", "Savdo", [("Do‘kon menejeri", 1, None), ("Kassir", 1, "Do‘kon menejeri"), ("Sotuvchi", 4, "Do‘kon menejeri")]),
-        ("Ofis", "Boshqaruv", [("Direktor", 1, None), ("HR menejer", 1, "Direktor"), ("Buxgalter", 1, "Direktor")])]
-LAST = ["Rahimova", "Sharipova", "Nazarova", "Ergasheva", "Hamidova", "Salimova", "Olimova", "Usmonova"]
-FIRST = ["Dilnoza", "Madina", "Sevara", "Nigora", "Gulnoza", "Shahlo", "Feruza", "Zilola", "Nodira", "Kamola", "Malika", "Umida", "Laylo", "Mohira", "Barno", "Saida"]
+DIR, MGR, SUP = "Директор", "Управляющий магазином", "Старший продавец"
+PLAN = [("Офис", "Руководство", [(DIR, 1, None), ("HR-менеджер", 1, DIR), ("Бухгалтер", 1, DIR)]),
+        ("Центральный магазин", "Продажи", [(MGR, 1, DIR), (SUP, 1, MGR), ("Кассир", 2, SUP), ("Продавец-консультант", 6, SUP)]),
+        ("Филиал «Город»", "Продажи", [(MGR, 1, DIR), (SUP, 1, MGR), ("Кассир", 1, SUP), ("Продавец-консультант", 4, SUP)]),
+        ("Склад", "Склад", [("Заведующий складом", 1, DIR), ("Кладовщик", 2, "Заведующий складом")])]
+LAST = ["Рахимова", "Шарипова", "Назарова", "Эргашева", "Хамидова", "Салимова", "Олимова", "Усмонова"]
+FIRST = ["Дилноза", "Мадина", "Севара", "Нигора", "Гулноза", "Шахло", "Феруза", "Зилола", "Нодира", "Камола", "Малика", "Умида", "Лайло", "Мохира", "Барно", "Саида", "Ирода", "Юлдуз", "Мунира", "Лола", "Шоира", "Чарос"]
+VACANT = {"Продавец-консультант": 1, "Кладовщик": 1}
 
 
 class Command(BaseCommand):
-    help = "Namuna kompaniya va foydalanuvchilarni yaratadi"
+    help = "Создаёт демо-компанию и пользователей"
 
     def add_arguments(self, p):
-        p.add_argument("--slug", default="namuna")
-        p.add_argument("--name", default="Namuna Savdo")
-        p.add_argument("--color", default="#1F3A5F")
+        p.add_argument("--slug", default="demo")
+        p.add_argument("--name", default="Демо Ритейл")
         p.add_argument("--password", required=True)
 
-    def handle(self, slug, name, color, password, **kw):
-        c, _ = Company.objects.get_or_create(slug=slug, defaults={"name": name, "brand_color": color})
-        hr = User.objects.filter(username=f"{slug}_hr").first() or User.objects.create_user(f"{slug}_hr", password=password, company=c, role=User.Role.HR, first_name="HR", last_name="menejer")
+    def handle(self, slug, name, password, **kw):
+        c, _ = Company.objects.get_or_create(slug=slug, defaults={"name": name})
+        hr = User.objects.filter(username=f"{slug}_hr").first() or User.objects.create_user(f"{slug}_hr", password=password, company=c, role=User.Role.HR, first_name="HR", last_name="менеджер")
         i = 0
         for bname, dname, rows in PLAN:
             b, _ = Branch.objects.get_or_create(company=c, name=bname)
@@ -32,15 +34,16 @@ class Command(BaseCommand):
                 u, made = StaffUnit.objects.get_or_create(company=c, branch=b, department=d, position=p, defaults={"units": n, "reports_to": bp})
                 if not made:
                     continue
-                for k in range(n - (1 if pname in ("Sotuvchi", "Kassir") and n > 1 else 0)):
-                    e = Employee.objects.create(company=c, personnel_no=f"T-{i + 1:04d}", last_name=LAST[(i * 3) % 8], first_name=FIRST[i % 16], status=Employee.Status.DISMISSED)
-                    HRDocument(company=c, number=HRDocument.next_number(c), kind="hire", date=date(2025, 1 + i % 12, 1 + (i * 5) % 27), employee=e, to_unit=u, author=hr).post()
+                for k in range(n - VACANT.get(pname, 0)):
+                    recent = pname == "Продавец-консультант" and k == 0
+                    e = Employee.objects.create(company=c, personnel_no=f"Т-{i + 1:04d}", last_name=LAST[(i * 3) % 8], first_name=FIRST[i % 22], status=Employee.Status.DISMISSED)
+                    HRDocument(company=c, number=HRDocument.next_number(c), kind="hire", date=date(2026, 12, 14) if recent else date(2025, 1 + i % 12, 1 + (i * 5) % 27), employee=e, to_unit=u, probation_months=3 if recent else 0, author=hr).post()
                     i += 1
-        mgr_branch = Branch.objects.get(company=c, name="Shahar filiali")
-        if not User.objects.filter(username=f"{slug}_menejer").exists():
-            User.objects.create_user(f"{slug}_menejer", password=password, company=c, role=User.Role.BRANCH_MANAGER, branch=mgr_branch)
-        # Parol har ishga tushirishda muhit o‘zgaruvchisidagi qiymatga tenglashtiriladi
-        for u in User.objects.filter(username__in=[f"{slug}_hr", f"{slug}_menejer"]):
+        mb = Branch.objects.get(company=c, name="Филиал «Город»")
+        if not User.objects.filter(username=f"{slug}_manager").exists():
+            User.objects.create_user(f"{slug}_manager", password=password, company=c, role=User.Role.BRANCH_MANAGER, branch=mb)
+        # Пароль при каждом запуске приводится к значению из переменной окружения
+        for u in User.objects.filter(username__in=[f"{slug}_hr", f"{slug}_manager"]):
             u.set_password(password)
             u.save(update_fields=["password"])
-        self.stdout.write(f"{c.name}: {Employee.objects.filter(company=c).count()} xodim; loginlar: {slug}_hr, {slug}_menejer")
+        self.stdout.write(f"{c.name}: {Employee.objects.filter(company=c).count()} сотрудников; логины: {slug}_hr, {slug}_manager")

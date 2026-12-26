@@ -1,6 +1,7 @@
-{% extends "core/base.html" %}{% load i18n %}{% block body %}
-<div class="top"><h2>{% trans "Shtat jadvali" %}</h2></div>
-<div class="tw"><table><thead><tr><th>{% trans "Filial" %}</th><th>{% trans "Bo‘lim" %}</th><th>{% trans "Lavozim" %}</th><th class="r">{% trans "Shtat birligi" %}</th><th class="r">{% trans "Band" %}</th><th class="r">{% trans "Vakant" %}</th><th>{% trans "Bevosita rahbar" %}</th></tr></thead><tbody>
-{% for u in rows %}<tr><td>{{ u.branch }}</td><td>{{ u.department }}</td><td><b>{{ u.position }}</b></td><td class="r">{{ u.units }}</td><td class="r">{{ u.occupied }}</td><td class="r">{% if u.vacant %}<span class="st vac">{{ u.vacant }}</span>{% else %}0{% endif %}</td><td>{{ u.reports_to|default:"—" }}</td></tr>{% endfor %}
-<tr><th>{% trans "Jami" %}</th><th></th><th></th><th class="r">{{ t_units }}</th><th class="r">{{ t_occ }}</th><th class="r">{{ t_vac }}</th><th></th></tr></tbody></table></div>
+{% extends "core/base.html" %}{% block body %}
+<h1>Штатное расписание</h1><div class="ac"><button class="btn" onclick="window.print()">Печать</button></div>
+<div class="tw"><table><thead><tr><th>Филиал</th><th>Подразделение</th><th>Должность</th><th class="r">Штатных единиц</th><th class="r">Занято</th><th class="r">Вакантно</th><th>Руководитель</th></tr></thead><tbody>
+{% for u in rows %}<tr><td>{{ u.branch }}</td><td>{{ u.department }}</td><td>{{ u.position }}</td><td class="r">{{ u.units }}</td><td class="r">{{ u.occupied }}</td><td class="r">{% if u.vacant %}<span class="st vac">{{ u.vacant }}</span>{% else %}0{% endif %}</td><td>{{ u.reports_to|default:"—" }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td>Итого</td><td></td><td></td><td class="r">{{ t_units }}</td><td class="r">{{ t_occ }}</td><td class="r">{{ t_vac }}</td><td></td></tr></tfoot></table></div>
+<p class="note">«Занято» и «Вакантно» считаются из проведённых документов приёма, перевода и увольнения.</p>
 {% endblock %}

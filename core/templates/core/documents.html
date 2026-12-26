@@ -1,6 +1,6 @@
-{% extends "core/base.html" %}{% load i18n %}{% block body %}
-<div class="top"><h2>{% trans "Kadr hujjatlari" %}</h2></div>
-<div class="tw"><table><thead><tr><th>{% trans "Sana" %}</th><th>{% trans "Raqam" %}</th><th>{% trans "Hujjat turi" %}</th><th>{% trans "Xodim" %}</th><th>{% trans "Mazmuni" %}</th><th>{% trans "Mas’ul" %}</th></tr></thead><tbody>
-{% for d in rows %}<tr><td>{{ d.date|date:"d.m.Y" }}</td><td>{{ d.number }}</td><td>{{ d.get_kind_display }}</td><td><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></td><td>{% if d.to_unit %}{{ d.to_unit.position }}, {{ d.to_unit.branch }}{% endif %}{{ d.reason }}</td><td>{{ d.author.get_full_name|default:d.author.username }}</td></tr>
-{% empty %}<tr><td colspan="6" class="mut" style="padding:24px;text-align:center">{% trans "Hali hujjat yo‘q." %}</td></tr>{% endfor %}</tbody></table></div>
+{% extends "core/base.html" %}{% block body %}
+<h1>Кадровые документы</h1><div class="ac">{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'hire' %}">Создать: приём на работу</a>{% endif %}<button class="btn" onclick="window.print()">Печать</button></div>
+<div class="tw"><table><thead><tr><th></th><th>Дата</th><th>Номер</th><th>Вид документа</th><th>Сотрудник</th><th>Содержание</th><th>Ответственный</th></tr></thead><tbody>
+{% for d in rows %}<tr><td class="c"><span class="st ok" title="Проведён">✓</span></td><td>{{ d.date|date:"d.m.Y" }}</td><td>{{ d.number }}</td><td>{{ d.get_kind_display }}</td><td><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></td><td>{% if d.to_unit %}{{ d.to_unit.position }}, {{ d.to_unit.branch }}{% endif %}{{ d.reason }}</td><td>{{ d.author.get_full_name|default:d.author.username }}</td></tr>
+{% empty %}<tr><td colspan="7" class="c mut" style="padding:24px">Документов пока нет.</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

@@ -12,10 +12,10 @@ from django.utils.translation import gettext_lazy as _
 
 
 class Company(models.Model):
-    name = models.CharField(_("Nomi"), max_length=200)
+    name = models.CharField(_("Наименование"), max_length=200)
     slug = models.SlugField(unique=True)
-    brand_color = models.CharField(_("Brend rangi"), max_length=7, default="#1F3A5F")
-    default_language = models.CharField(max_length=5, default="uz")
+    brand_color = models.CharField(_("Цвет бренда"), max_length=7, default="#1F3A5F")
+    default_language = models.CharField(max_length=5, default="ru")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -27,12 +27,12 @@ class Company(models.Model):
 
 class User(AbstractUser):
     class Role(models.TextChoices):
-        OWNER = "owner", _("Kompaniya egasi")
-        HR = "hr", _("HR menejer")
-        DIRECTOR = "director", _("Rahbar")
-        FINANCE = "finance", _("Moliya")
-        BRANCH_MANAGER = "branch_manager", _("Filial menejeri")
-        EMPLOYEE = "employee", _("Xodim")
+        OWNER = "owner", _("Владелец компании")
+        HR = "hr", _("HR-менеджер")
+        DIRECTOR = "director", _("Руководитель")
+        FINANCE = "finance", _("Финансы")
+        BRANCH_MANAGER = "branch_manager", _("Менеджер филиала")
+        EMPLOYEE = "employee", _("Сотрудник")
 
     company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.CASCADE, related_name="users")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.EMPLOYEE)
@@ -56,7 +56,7 @@ class CompanyOwned(models.Model):
 
 
 class Branch(CompanyOwned):
-    name = models.CharField(_("Filial"), max_length=200)
+    name = models.CharField(_("Филиал"), max_length=200)
 
     class Meta:
         unique_together = [("company", "name")]
@@ -67,7 +67,7 @@ class Branch(CompanyOwned):
 
 
 class Department(CompanyOwned):
-    name = models.CharField(_("Bo‘lim"), max_length=200)
+    name = models.CharField(_("Подразделение"), max_length=200)
 
     class Meta:
         unique_together = [("company", "name")]
@@ -78,10 +78,10 @@ class Department(CompanyOwned):
 
 
 class Position(CompanyOwned):
-    name = models.CharField(_("Lavozim"), max_length=200)
-    purpose = models.TextField(_("Lavozim maqsadi"), blank=True)
-    duties = models.TextField(_("Asosiy vazifalar"), blank=True)
-    requirements = models.TextField(_("Talablar"), blank=True)
+    name = models.CharField(_("Должность"), max_length=200)
+    purpose = models.TextField(_("Цель должности"), blank=True)
+    duties = models.TextField(_("Основные задачи"), blank=True)
+    requirements = models.TextField(_("Требования"), blank=True)
 
     class Meta:
         unique_together = [("company", "name")]
@@ -96,7 +96,7 @@ class StaffUnit(CompanyOwned):
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="units")
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="units")
     position = models.ForeignKey(Position, on_delete=models.PROTECT, related_name="units")
-    units = models.PositiveIntegerField(_("Shtat birligi"), default=1)
+    units = models.PositiveIntegerField(_("Штатных единиц"), default=1)
     reports_to = models.ForeignKey(Position, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
@@ -117,19 +117,19 @@ class StaffUnit(CompanyOwned):
 
 class Employee(CompanyOwned):
     class Status(models.TextChoices):
-        PROBATION = "probation", _("Sinov muddatida")
-        ACTIVE = "active", _("Ishlayapti")
-        DISMISSED = "dismissed", _("Bo‘shatilgan")
+        PROBATION = "probation", _("Испытательный срок")
+        ACTIVE = "active", _("Работает")
+        DISMISSED = "dismissed", _("Уволен")
 
-    personnel_no = models.CharField(_("Tabel raqami"), max_length=20)
-    last_name = models.CharField(_("Familiya"), max_length=100)
-    first_name = models.CharField(_("Ism"), max_length=100)
-    middle_name = models.CharField(_("Otasining ismi"), max_length=100, blank=True)
-    phone = models.CharField(_("Telefon"), max_length=30, blank=True)
-    birth_date = models.DateField(_("Tug‘ilgan sana"), null=True, blank=True)
+    personnel_no = models.CharField(_("Табельный номер"), max_length=20)
+    last_name = models.CharField(_("Фамилия"), max_length=100)
+    first_name = models.CharField(_("Имя"), max_length=100)
+    middle_name = models.CharField(_("Отчество"), max_length=100, blank=True)
+    phone = models.CharField(_("Телефон"), max_length=30, blank=True)
+    birth_date = models.DateField(_("Дата рождения"), null=True, blank=True)
     unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="employees")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
-    hired_on = models.DateField(_("Ishga kirgan sana"), null=True, blank=True)
+    hired_on = models.DateField(_("Дата приёма"), null=True, blank=True)
     dismissed_on = models.DateField(null=True, blank=True)
 
     class Meta:
@@ -148,19 +148,19 @@ class HRDocument(CompanyOwned):
     """Kadr hujjati. Xodim holatini faqat post() o‘zgartiradi."""
 
     class Kind(models.TextChoices):
-        HIRE = "hire", _("Ishga qabul qilish")
-        TRANSFER = "transfer", _("Boshqa ishga o‘tkazish")
-        DISMISSAL = "dismissal", _("Ishdan bo‘shatish")
+        HIRE = "hire", _("Приём на работу")
+        TRANSFER = "transfer", _("Кадровый перевод")
+        DISMISSAL = "dismissal", _("Увольнение")
 
-    number = models.CharField(_("Raqam"), max_length=20)
+    number = models.CharField(_("Номер"), max_length=20)
     kind = models.CharField(max_length=20, choices=Kind.choices)
-    date = models.DateField(_("Sana"), default=timezone.localdate)
+    date = models.DateField(_("Дата"), default=timezone.localdate)
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="documents")
     to_unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     from_unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     probation_months = models.PositiveSmallIntegerField(default=0)
-    reason = models.CharField(_("Asos"), max_length=300, blank=True)
-    posted = models.BooleanField(_("O‘tkazilgan"), default=False)
+    reason = models.CharField(_("Основание"), max_length=300, blank=True)
+    posted = models.BooleanField(_("Проведён"), default=False)
     author = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -173,39 +173,39 @@ class HRDocument(CompanyOwned):
 
     @staticmethod
     def next_number(company):
-        return f"KH-{HRDocument.objects.filter(company=company).count() + 1:06d}"
+        return f"КД-{HRDocument.objects.filter(company=company).count() + 1:06d}"
 
     def clean(self):
         if self.employee_id and self.employee.company_id != self.company_id:
-            raise ValidationError(_("Xodim boshqa kompaniyaga tegishli."))
+            raise ValidationError(_("Сотрудник принадлежит другой компании."))
         if self.to_unit_id and self.to_unit.company_id != self.company_id:
-            raise ValidationError(_("Shtat birligi boshqa kompaniyaga tegishli."))
+            raise ValidationError(_("Штатная единица принадлежит другой компании."))
         if self.kind in (self.Kind.HIRE, self.Kind.TRANSFER) and not self.to_unit_id:
-            raise ValidationError(_("Shtat birligini tanlang."))
+            raise ValidationError(_("Выберите штатную единицу."))
         if self.kind == self.Kind.HIRE and self.probation_months > 3:
-            raise ValidationError(_("Sinov muddati 3 oydan oshmaydi."))
+            raise ValidationError(_("Испытательный срок не может превышать 3 месяцев."))
 
     @transaction.atomic
     def post(self):
         if self.posted:
-            raise ValidationError(_("Hujjat allaqachon o‘tkazilgan."))
+            raise ValidationError(_("Документ уже проведён."))
         self.clean()
         emp = Employee.objects.select_for_update().get(pk=self.employee_id)
         if self.kind in (self.Kind.HIRE, self.Kind.TRANSFER):
             unit = StaffUnit.objects.select_for_update().get(pk=self.to_unit_id)
             if unit.vacant < 1:
-                raise ValidationError(_("Bu lavozimda vakant shtat birligi yo‘q."))
+                raise ValidationError(_("По этой должности нет вакантной штатной единицы."))
         if self.kind == self.Kind.HIRE:
             emp.unit, emp.hired_on, emp.dismissed_on = self.to_unit, self.date, None
             emp.status = Employee.Status.PROBATION if self.probation_months else Employee.Status.ACTIVE
         elif self.kind == self.Kind.TRANSFER:
             if emp.status == Employee.Status.DISMISSED:
-                raise ValidationError(_("Bo‘shatilgan xodimni o‘tkazib bo‘lmaydi."))
+                raise ValidationError(_("Уволенного сотрудника нельзя перевести."))
             self.from_unit = emp.unit
             emp.unit = self.to_unit
         else:
             if emp.status == Employee.Status.DISMISSED:
-                raise ValidationError(_("Xodim allaqachon bo‘shatilgan."))
+                raise ValidationError(_("Сотрудник уже уволен."))
             self.from_unit = emp.unit
             emp.status, emp.dismissed_on = Employee.Status.DISMISSED, self.date
         emp.save()

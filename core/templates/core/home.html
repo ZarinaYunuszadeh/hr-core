@@ -1,7 +1,10 @@
-{% extends "core/base.html" %}{% load i18n %}{% block body %}
-<div class="top"><h2>{% trans "Bosh sahifa" %}</h2>{% if request.user.can_edit_hr %}<div class="ac"><a class="btn p" href="{% url 'hire' %}">{% trans "Xodim qabul qilish" %}</a></div>{% endif %}</div>
-<div class="grid"><div class="card kpi"><span>{% trans "Xodimlar" %}</span><b>{{ total }}</b></div><div class="card kpi"><span>{% trans "Sinov muddatida" %}</span><b>{{ probation }}</b></div><div class="card kpi"><span>{% trans "Shtat birliklari" %}</span><b>{{ units }}</b></div><div class="card kpi"><span>{% trans "Vakant" %}</span><b>{{ vacant }}</b></div></div>
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-<div class="card"><h3 style="margin-top:0">{% trans "Vakant shtat birliklari" %}</h3>{% for u in vacancies %}<div class="kv"><span>{{ u.branch }} · {{ u.position }}</span><b>{{ u.vacant }}</b></div>{% empty %}<p class="mut">{% trans "Vakant birlik yo‘q." %}</p>{% endfor %}</div>
-<div class="card"><h3 style="margin-top:0">{% trans "Oxirgi kadr hujjatlari" %}</h3>{% for d in docs %}<div class="kv"><span>{{ d.date|date:"d.m.Y" }} · {{ d.get_kind_display }}</span><b>{{ d.employee.full_name }}</b></div>{% empty %}<p class="mut">{% trans "Hali hujjat yo‘q." %}</p>{% endfor %}</div></div>
-{% endblock %}
+{% extends "core/base.html" %}{% block body %}
+<h1>Начальная страница</h1>
+<div class="ac">{% if request.user.can_edit_hr %}<a class="btn p" href="{% url 'hire' %}">Приём на работу</a>{% endif %}<a class="btn" href="{% url 'staff' %}">Штатное расписание</a><a class="btn" href="{% url 'reports' %}">Штатные сотрудники</a></div>
+<div class="grid g4"><a class="kpi hl" href="{% url 'employees' %}"><span>Всего сотрудников</span><b>{{ total }}</b></a><a class="kpi" href="{% url 'employees' %}?status=probation"><span>Испытательный срок</span><b>{{ probation }}</b></a><a class="kpi" href="{% url 'staff' %}"><span>Штатных единиц</span><b>{{ units }}</b></a><a class="kpi" href="{% url 'staff' %}"><span>Вакантно</span><b>{{ vacant }}</b></a></div>
+<div class="grid">
+<div class="grp"><h3>Вакантные штатные единицы</h3>{% for u in vacancies %}<div class="kv"><span>{{ u.branch }} · {{ u.position }}</span><b>{{ u.vacant }}</b></div>{% empty %}<p class="mut">Вакантных единиц нет.</p>{% endfor %}</div>
+<div class="grp"><h3>Последние кадровые документы</h3>{% for d in docs %}<div class="kv"><span>{{ d.date|date:"d.m.Y" }} · {{ d.number }} · {{ d.get_kind_display }}</span><b><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></b></div>{% empty %}<p class="mut">Документов пока нет.</p>{% endfor %}</div>
+<div class="grp"><h3>Сотрудники по филиалам</h3>{% for name, cnt in by_branch %}<div class="hb"><span>{{ name }}</span><div><i style="width:{% widthratio cnt total 100 %}%"></i></div><b>{{ cnt }}</b></div>{% endfor %}</div>
+<div class="grp"><h3>На испытательном сроке</h3>{% for e in probationers %}<div class="kv"><span><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></span><b>с {{ e.hired_on|date:"d.m.Y" }}</b></div>{% empty %}<p class="mut">Никого нет.</p>{% endfor %}</div>
+</div>{% endblock %}

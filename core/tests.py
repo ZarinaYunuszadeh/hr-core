@@ -118,3 +118,30 @@ class TenantIsolation(TestCase):
         u = User.objects.create_user("nobody", password="x")
         self.client.force_login(u)
         self.assertEqual(self.client.get(reverse("employees")).status_code, 403)
+
+
+class Pages(TestCase):
+    def test_all_pages_open_for_hr(self):
+        c, u, u2, hr = make_company("alfa", units=2)
+        boss = Position.objects.create(company=c, name="Boshliq")
+        top = StaffUnit.objects.create(company=c, branch=u.branch, department=u.department, position=boss, units=1)
+        u.reports_to = boss
+        u.save()
+        e = hire(c, u, hr)
+        self.client.force_login(hr)
+        for name, args in [("home", []), ("employees", []), ("employee", [e.pk]), ("employee_edit", [e.pk]), ("hire", []), ("move", [e.pk]), ("dismiss", [e.pk]), ("staff", []), ("structure", []), ("documents", []), ("reports", []), ("audit", []), ("planned", ["learning"])]:
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 200, name)
+        self.assertEqual(self.client.get(reverse("planned", args=["nope"])).status_code, 404)
+        html = self.client.get(reverse("structure")).content.decode()
+        self.assertLess(html.index("Boshliq"), html.index("Sotuvchi"))
+
+    def test_edit_is_hr_only_and_scoped(self):
+        c, u, u2, hr = make_company("alfa")
+        c2, ub, _, hr2 = make_company("beta")
+        e = hire(c, u, hr)
+        self.client.force_login(hr2)
+        self.assertEqual(self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "1"}).status_code, 404)
+        self.client.force_login(hr)
+        self.client.post(reverse("employee_edit", args=[e.pk]), {"phone": "+998 90"})
+        e.refresh_from_db()
+        self.assertEqual(e.phone, "+998 90")

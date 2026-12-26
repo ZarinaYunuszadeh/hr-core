@@ -107,8 +107,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = "uz"
-LANGUAGES = [("uz", "O‘zbekcha"), ("ru", "Русский")]
+LANGUAGE_CODE = "ru"
+LANGUAGES = [("ru", "Русский"), ("uz", "O‘zbekcha")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
 
 TIME_ZONE = "Asia/Tashkent"

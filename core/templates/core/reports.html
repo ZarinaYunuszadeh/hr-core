@@ -1,0 +1,7 @@
+{% extends "core/base.html" %}{% block body %}
+<h1>Штатные сотрудники</h1><div class="ac"><a class="btn p" href="{% url 'reports' %}">Сформировать</a><button class="btn" onclick="window.print()">Печать</button></div>
+<div class="rpt"><p class="rh">Штатные сотрудники на {% now "d.m.Y" %}</p><div class="tw"><table><thead><tr><th>Подразделение / Сотрудник</th><th>Табельный номер</th><th>Должность</th><th>Дата приёма</th><th>Состояние</th></tr></thead><tbody>
+{% for g in groups %}<tr class="g1"><td colspan="5">{{ g.name }} ({{ g.n }})</td></tr>{% for d in g.deps %}<tr class="g2"><td colspan="5">{{ d.name }}</td></tr>{% for e in d.rows %}<tr><td class="in2"><a href="{% url 'employee' e.pk %}">{{ e.full_name }}</a></td><td>{{ e.personnel_no }}</td><td>{{ e.unit.position }}</td><td>{{ e.hired_on|date:"d.m.Y" }}</td><td>{{ e.get_status_display }}</td></tr>{% endfor %}{% endfor %}{% endfor %}</tbody>
+<tfoot><tr><td>Итого</td><td colspan="4">{{ total }}</td></tr></tfoot></table></div></div>
+<p class="note">Отчёт собирается из проведённых кадровых документов.</p>
+{% endblock %}

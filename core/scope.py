@@ -5,7 +5,7 @@ from .models import Employee, HRDocument, StaffUnit
 
 def company_of(user):
     if not user.company_id:
-        raise PermissionDenied("Foydalanuvchi kompaniyaga biriktirilmagan.")
+        raise PermissionDenied("Пользователь не привязан к компании.")
     return user.company
 
 
@@ -34,4 +34,4 @@ def documents_for(user):
 
 def require_hr(user):
     if not user.can_edit_hr:
-        raise PermissionDenied("Bu amal faqat HR uchun.")
+        raise PermissionDenied("Действие доступно только HR.")

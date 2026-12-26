@@ -1,0 +1,4 @@
+{% extends "core/base.html" %}{% block body %}
+<h1>Структура предприятия</h1><p class="sub">Подчинённость должностей · занято / штатных единиц</p>
+<ul class="tree">{% for n in tree %}{% include "core/_node.html" %}{% endfor %}</ul>
+{% endblock %}
