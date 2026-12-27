@@ -896,7 +896,7 @@ def planned(request, key):
 
 
 def manifest(request):
-    return HttpResponse('{"name":"HR: кадры и зарплата","short_name":"HR","start_url":"/","display":"standalone","background_color":"#FBED9E","theme_color":"#FBED9E","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}', content_type="application/manifest+json")
+    return HttpResponse('{"name":"HR Markaz","short_name":"HR Markaz","start_url":"/","display":"standalone","background_color":"#FBED9E","theme_color":"#FBED9E","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}', content_type="application/manifest+json")
 
 
 def icon(request):

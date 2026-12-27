@@ -1,4 +1,4 @@
-# HR yadro (ishchi nom)
+# HR Markaz
 
 Ko‘p mijozli HR tizimining yadrosi: kompaniya, tuzilma, shtat jadvali, xodim, kadr hujjatlari, rollar, o‘zgarishlar jurnali.
 

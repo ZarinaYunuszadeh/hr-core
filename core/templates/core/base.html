@@ -1,6 +1,6 @@
 {% load hrl %}<!doctype html>
 <html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% t "HR: кадры и зарплата" %}{% endblock %}</title>
+<title>{% block title %}HR Markaz{% endblock %}</title>
 <link rel="manifest" href="{% url 'manifest' %}"><link rel="icon" href="{% url 'icon' %}"><meta name="theme-color" content="#FBED9E">
 <style>
 *{box-sizing:border-box}html,body{margin:0}
@@ -86,7 +86,7 @@ form.f .helptext{flex:1 1 100%;margin-left:228px;color:#777;font-size:12px}form.
 @media print{.sys,.secs,.fn,.ac,.fb{display:none !important}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
-<div class="sys"><b class="t">{{ request.user.company.name|default:"HR" }}{% t ": кадры и зарплата" %}</b><span class="sp"></span>
+<div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>
 <form method="get" action="{% url 'employees' %}"><input type="search" name="q" placeholder="{% t "Поиск сотрудника" %}" aria-label="{% t "Поиск сотрудника" %}"></form>
 <span>{{ request.user.get_full_name|default:request.user.username }} ({{ request.user.get_role_display }})</span>
 <details class="lng"><summary aria-label="Язык / Til / Language" title="Til / Язык / Language"><span aria-hidden="true">🌐</span></summary><form method="post" action="{% url 'set_language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button name="language" value="uz" class="{% if LANGUAGE_CODE == 'uz' %}on{% endif %}" lang="uz">O‘zbekcha</button><button name="language" value="ru" class="{% if LANGUAGE_CODE == 'ru' %}on{% endif %}" lang="ru">Русский</button><button name="language" value="en" class="{% if LANGUAGE_CODE == 'en' %}on{% endif %}" lang="en">English</button></form></details>
