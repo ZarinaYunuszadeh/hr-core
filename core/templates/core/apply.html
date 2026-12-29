@@ -1,8 +1,20 @@
-{% load hrl %}<!doctype html><html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ company.name }}: {% t "анкета кандидата" %}</title>
-<style>*{box-sizing:border-box}body{margin:0;font:15px/1.45 Arial,Helvetica,sans-serif;color:#222;background:#F6F6F6}main{max-width:520px;margin:0 auto;padding:20px 16px 40px}h1{font-size:22px;margin:8px 0 4px}p.s{color:#666;margin:0 0 16px}form p{margin:0 0 12px}label{display:block;font-weight:bold;margin-bottom:4px}input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #A9A9A9;border-radius:4px;font:inherit;background:#fff}button{width:100%;min-height:48px;border:1px solid #C9A300;background:#FFDB4D;font:bold 16px Arial;border-radius:4px;cursor:pointer}.ok{background:#E3F3EA;border:1px solid #9FCFB3;padding:14px;border-radius:4px}.errorlist{color:#B00020;list-style:none;padding:0;margin:4px 0}.hp{position:absolute;left:-9999px}:focus-visible{outline:2px solid #E0B800;outline-offset:1px}.helptext{color:#777;font-size:13px}</style></head><body><main>
+{% load hrl static %}<!doctype html><html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ company.name }}: {% t "анкета кандидата" %}</title>
+<style>
+@font-face{font-family:'Manrope';font-weight:600;font-display:swap;src:url('{% static 'core/fonts/manrope-latin-600-normal.woff2' %}') format('woff2');unicode-range:U+0-FF,U+2BB-2BC,U+2018-201D}
+@font-face{font-family:'Manrope';font-weight:600;font-display:swap;src:url('{% static 'core/fonts/manrope-cyrillic-600-normal.woff2' %}') format('woff2');unicode-range:U+400-45F,U+490-491,U+2116}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('{% static 'core/fonts/inter-latin-400-normal.woff2' %}') format('woff2');unicode-range:U+0-FF,U+2BB-2BC,U+2018-201D}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('{% static 'core/fonts/inter-cyrillic-400-normal.woff2' %}') format('woff2');unicode-range:U+400-45F,U+490-491,U+2116}
+@font-face{font-family:'Inter';font-weight:500;font-display:swap;src:url('{% static 'core/fonts/inter-latin-500-normal.woff2' %}') format('woff2');unicode-range:U+0-FF,U+2BB-2BC,U+2018-201D}
+@font-face{font-family:'Inter';font-weight:500;font-display:swap;src:url('{% static 'core/fonts/inter-cyrillic-500-normal.woff2' %}') format('woff2');unicode-range:U+400-45F,U+490-491,U+2116}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font:15px/1.5 Inter,"Segoe UI",system-ui,Arial,sans-serif;color:#0C3A41;background:radial-gradient(700px 420px at 100% -10%,#C4F0F3 0,transparent 62%),radial-gradient(520px 380px at 0 110%,#FFF1DA 0,transparent 60%),#F4FBFB;background-attachment:fixed}
+main{max-width:520px;margin:0 auto;padding:28px 16px 48px}.cardx{background:rgba(255,255,255,.9);border-radius:22px;padding:24px 22px;box-shadow:0 24px 50px -24px rgba(14,90,100,.35)}
+h1{font:600 24px/1.2 Manrope,sans-serif;letter-spacing:-.02em;margin:0 0 4px}p.s{color:#6B8B90;margin:0 0 18px}form p{margin:0 0 14px}label{display:block;font-weight:500;margin-bottom:5px;color:#3D6166}
+input,select{width:100%;min-height:46px;padding:8px 13px;border:1px solid #CFE6E8;border-radius:12px;font:inherit;background:#fff;color:inherit}input:focus,select:focus{outline:0;border-color:#19B8C6;box-shadow:0 0 0 3px rgba(25,184,198,.22)}
+button{width:100%;min-height:50px;border:0;background:linear-gradient(135deg,#19B8C6,#0E9AA7);color:#fff;font:500 16px Inter,sans-serif;border-radius:13px;cursor:pointer;box-shadow:0 10px 20px -8px rgba(14,154,167,.7)}
+.ok{background:#DFF5E8;color:#1E7A4C;padding:16px;border-radius:14px}.errorlist{color:#B42335;list-style:none;padding:0;margin:4px 0}.hp{position:absolute;left:-9999px}:focus-visible{outline:2px solid #19B8C6;outline-offset:2px}.helptext{color:#6B8B90;font-size:13px}</style></head><body><main><div class="cardx">
 <h1>{{ company.name }}</h1>
 {% if done %}<div class="ok" role="status"><b>{% t "Спасибо! Анкета отправлена." %}</b><br>{% t "Мы свяжемся с вами по указанному телефону." %}</div>
 {% elif not has_vacancies %}<p class="s">{% t "Сейчас открытых вакансий нет. Загляните позже." %}</p>
 {% else %}<p class="s">{% t "Заполните анкету, и мы свяжемся с вами." %}</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}<p class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></p><button>{% t "Отправить анкету" %}</button></form>{% endif %}
-</main></body></html>
+</div></main></body></html>

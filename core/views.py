@@ -121,7 +121,7 @@ def home(request):
         "docs_m": scope.documents_for(u).filter(date__gte=m0).count(),
         "tasks": tasks, "docs": scope.documents_for(u)[:6],
         "by_branch": [(n, c, round(c / mxb * 100)) for n, c in sorted(by_branch.items())],
-        "donut": _donut([(_("Работает"), total - len(probation), "#3A9D5D"), (_("Испытательный срок"), len(probation), "#F2C230"), (_("Вакантно"), vacant, "#CCCCCC")]),
+        "donut": _donut([(_("Работает"), total - len(probation), "#0E9AA7"), (_("Испытательный срок"), len(probation), "#FFB454"), (_("Вакантно"), vacant, "#D5E6E8")]),
         "line": _line(labels, values),
         "turnover": f"{fired_m / avg * 100:.1f}".replace(".", ",") if avg else "0",
     }
@@ -896,11 +896,11 @@ def planned(request, key):
 
 
 def manifest(request):
-    return HttpResponse('{"name":"HR Markaz","short_name":"HR Markaz","start_url":"/","display":"standalone","background_color":"#FBED9E","theme_color":"#FBED9E","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}', content_type="application/manifest+json")
+    return HttpResponse('{"name":"HR Markaz","short_name":"HR Markaz","start_url":"/","display":"standalone","background_color":"#F4FBFB","theme_color":"#0E9AA7","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}', content_type="application/manifest+json")
 
 
 def icon(request):
-    return HttpResponse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#FFDB4D"/><text x="256" y="330" font-family="Arial" font-size="220" font-weight="700" text-anchor="middle" fill="#333">HR</text></svg>', content_type="image/svg+xml")
+    return HttpResponse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FD3DB"/><stop offset="1" stop-color="#0E9AA7"/></linearGradient></defs><rect width="40" height="40" rx="9" fill="url(#g)"/><circle cx="20" cy="15.5" r="4.2" fill="#fff"/><path d="M10.5 27.5c2.200-4.200 5.600-6.200 9.500-6.200s7.300 2 9.500 6.200" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 31.500c3-1.800 6-1.800 9 0s6 1.800 9 0 4.500-1.500 6-.8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/></svg>', content_type="image/svg+xml")
 
 
 @login_required
