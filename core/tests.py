@@ -1214,3 +1214,28 @@ class HomeBirthdays(TestCase):
         self.client.post(reverse("greeting"), {"defaults": "1"})
         self.assertEqual(Holiday.objects.filter(company=self.a).count(), 9)
         self.assertFalse(Holiday.objects.filter(name="Kompaniya kuni").exists())
+
+    def test_phone_feed_gives_each_greeting_once_and_only_with_key(self):
+        from django.utils import timezone
+        from .models import Holiday
+        today = timezone.localdate()
+        self.assertEqual(self.client.get("/sms/" + "x" * 40 + "/today.json").status_code, 404)
+        self.assertEqual(self.client.get("/sms//today.json").status_code, 404)
+        self.client.post(reverse("greeting"), {"sms": "new"})
+        key = Company.objects.get(pk=self.a.pk).sms_key
+        self.assertGreaterEqual(len(key), 40)
+        Employee.objects.filter(pk=self.e.pk).update(birth_date=today.replace(year=1995), phone="+998 90 111 22 33")
+        Employee.objects.filter(pk=self.e2.pk).update(birth_date=today.replace(year=1990), phone="")
+        self.client.post(reverse("greeting"), {"text": "Tabrik, {Ism}!", "sign": "Alfa HR", "sms_test_phone": "+998 90 000 00 01"})
+        self.client.logout()
+        url = reverse("sms_feed", args=[key])
+        first = self.client.get(url).json()["messages"]
+        self.assertEqual(first, [{"phone": "+998901112233", "text": "Tabrik, " + self.e.first_name + "!\n\nAlfa HR"}])
+        self.assertEqual(self.client.get(url).json()["messages"], [])
+        self.assertEqual(self.client.get(reverse("sms_feed_test", args=[key])).json()["messages"][0]["phone"], "+998900000001")
+        Holiday.objects.create(company=self.a, name="Bugun", month=today.month, day=today.day, text="Hammaga tabrik")
+        again = self.client.get(url).json()["messages"]
+        self.assertEqual(again, [{"phone": "+998901112233", "text": "Hammaga tabrik\n\nAlfa HR"}])
+        self.client.force_login(self.hra)
+        self.client.post(reverse("greeting"), {"sms": "off"})
+        self.assertEqual(self.client.get(url).status_code, 404)

@@ -15,7 +15,7 @@ from .forms import CandidateForm, SetupForm, UnitForm
 from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, PositionForm, TemplateTextForm, TemplateUploadForm, UploadForm
 from .models import Candidate, CandidateEvent
 from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
-from .models import Holiday
+from .models import Company, GreetingLog, Holiday
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -114,6 +114,58 @@ def _parse_day(text):
     return m, d, y
 
 
+def timezone_today():
+    from django.utils import timezone
+    return timezone.localdate()
+
+
+def _sms_phone(raw):
+    """Номер для отправки: только цифры и плюс; слишком короткий считаем пустым."""
+    p = "".join(ch for ch in (raw or "") if ch.isdigit() or ch == "+")
+    return p if len(p.lstrip("+")) >= 9 else ""
+
+
+def _greetings_today(company, today):
+    """Кому и что отправить сегодня: именинникам с именем, в праздник всем один общий текст."""
+    sign = ("\n\n" + company.greeting_sign) if company.greeting_sign else ""
+    greet = (company.birthday_text or "").strip() or _greeting_default()
+    emps = list(Employee.objects.filter(company=company).exclude(status=Employee.Status.DISMISSED))
+    out = []
+    for e in emps:
+        b = e.birth_date
+        if b and (b.month, b.day) == (today.month, today.day) or (b and (b.month, b.day) == (2, 29) and (today.month, today.day) == (2, 28) and today.year % 4):
+            out.append((e, "birthday", greet.replace("{Ism}", e.first_name).replace("{F.I.Sh.}", e.full_name).replace("{Kompaniya}", company.name) + sign))
+    for h in _holidays(company):
+        if h.next_date(today) == today and h.text.strip():
+            out += [(e, f"holiday:{h.pk}", h.text.strip() + sign) for e in emps]
+    return out
+
+
+def sms_feed(request, key, mode="today"):
+    """Телефон HR раз в день забирает отсюда список «номер + текст» и сам отправляет SMS со своей SIM-карты."""
+    import hmac
+    from django.http import JsonResponse
+    from django.utils import timezone
+    company = Company.objects.filter(sms_key=key).first() if len(key) >= 32 else None
+    if not company or not hmac.compare_digest(company.sms_key, key):
+        raise Http404
+    if mode == "test":
+        phone = _sms_phone(company.sms_test_phone)
+        text = _("Проверка HR Markaz: если вы читаете это сообщение, автоматическая отправка работает.")
+        return JsonResponse({"messages": [{"phone": phone, "text": text}] if phone else []}, json_dumps_params={"ensure_ascii": False})
+    today = timezone.localdate()
+    msgs = []
+    with transaction.atomic():
+        for e, kind, text in _greetings_today(company, today):
+            phone = _sms_phone(e.phone)
+            if not phone:
+                continue
+            _log, new = GreetingLog.objects.get_or_create(company=company, date=today, employee=e, kind=kind)
+            if new:
+                msgs.append({"phone": phone, "text": text})
+    return JsonResponse({"messages": msgs}, json_dumps_params={"ensure_ascii": False})
+
+
 @login_required
 @transaction.atomic
 def greeting(request):
@@ -129,6 +181,12 @@ def greeting(request):
             company.birthday_text = ""
             company.save(update_fields=["birthday_text"])
             return redirect("greeting")
+        if P.get("sms") in ("new", "off"):
+            import secrets
+            company.sms_key = secrets.token_urlsafe(32) if P["sms"] == "new" else ""
+            company.save(update_fields=["sms_key"])
+            AuditLog.objects.create(company=company, user=u, action="settings", target=_("Поздравления"), details=_("Ссылка для телефона создана заново") if company.sms_key else _("Ссылка для телефона отключена"))
+            return redirect(reverse("greeting") + "#sms")
         if P.get("defaults"):
             Holiday.objects.filter(company=company).delete()
             _holidays(company)
@@ -139,7 +197,8 @@ def greeting(request):
             return redirect("greeting")
         company.birthday_text = P.get("text", "").strip()[:600]
         company.greeting_sign = " ".join(P.get("sign", "").split())[:200]
-        company.save(update_fields=["birthday_text", "greeting_sign"])
+        company.sms_test_phone = P.get("sms_test_phone", "").strip()[:30]
+        company.save(update_fields=["birthday_text", "greeting_sign", "sms_test_phone"])
         for h in items:
             name = P.get(f"h{h.pk}_name", "").strip()[:120]
             if not name:
@@ -167,6 +226,10 @@ def greeting(request):
         return redirect("greeting")
     text = company.birthday_text or _greeting_default()
     return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "items": items, "sign": company.greeting_sign,
+                                                  "sms_url": request.build_absolute_uri(reverse("sms_feed", args=[company.sms_key])) if company.sms_key else "",
+                                                  "sms_test_url": request.build_absolute_uri(reverse("sms_feed_test", args=[company.sms_key])) if company.sms_key else "",
+                                                  "sms_test_phone": company.sms_test_phone, "sms_today": GreetingLog.objects.filter(company=company, date=timezone_today()).count(),
+                                                  "sms_no_phone": Employee.objects.filter(company=company, phone__in=["", "+998", "+998 "]).exclude(status=Employee.Status.DISMISSED).count(),
                                                   "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
 
 

@@ -17,6 +17,8 @@ class Company(models.Model):
     brand_color = models.CharField(_("Цвет бренда"), max_length=7, default="#1F3A5F")
     default_language = models.CharField(max_length=5, default="ru")
     signer_name = models.CharField(_("Руководитель (подписывает приказы)"), max_length=200, blank=True)
+    sms_key = models.CharField(max_length=64, blank=True, db_index=True)  # секрет ссылки, по которой телефон забирает поздравления на сегодня
+    sms_test_phone = models.CharField(max_length=30, blank=True)
     greeting_sign = models.CharField(max_length=200, blank=True)  # подпись в конце каждого поздравления
     birthday_text = models.TextField(blank=True)  # свой текст поздравления; пусто = текст по умолчанию
     created_at = models.DateTimeField(auto_now_add=True)
@@ -128,6 +130,17 @@ class Holiday(CompanyOwned):
             if d >= today:
                 return d
         return None
+
+
+class GreetingLog(CompanyOwned):
+    """Что уже отдано телефону на отправку: чтобы повторный запуск не слал поздравление второй раз."""
+    date = models.DateField()
+    employee = models.ForeignKey("Employee", on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField(max_length=40)  # birthday или holiday:<id>
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("date", "employee", "kind")]
 
 
 CURRENCIES = [("UZS", "so‘m"), ("USD", "$")]

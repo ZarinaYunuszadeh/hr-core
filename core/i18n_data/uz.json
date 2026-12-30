@@ -816,5 +816,21 @@
 "Вернуть стандартные праздники": "Tayyor bayramlarni qaytarish",
 "Эта строка добавляется в конец каждого поздравления: и ко дню рождения, и к празднику.": "Bu qator har bir tabrikning oxiriga qo‘shiladi: tug‘ilgan kunga ham, bayramga ham.",
 "Например: отдел HR компании": "Masalan: kompaniya HR bo‘limi",
-"Скопировать": "Nusxalash"
+"Скопировать": "Nusxalash",
+"Проверка HR Markaz: если вы читаете это сообщение, автоматическая отправка работает.": "HR Markaz sinovi: agar shu xabarni o‘qiyotgan bo‘lsangiz, avtomatik yuborish ishlayapti.",
+"Ссылка для телефона создана заново": "Telefon uchun havola qayta yaratildi",
+"Ссылка для телефона отключена": "Telefon uchun havola o‘chirildi",
+"Автоматическая отправка SMS с вашего iPhone": "iPhone’ingizdan avtomatik SMS yuborish",
+"Программа готовит список «номер и текст» на сегодня, а ваш телефон раз в день забирает его и сам отправляет SMS со своей SIM-карты.": "Dastur bugungi «raqam va matn» ro‘yxatini tayyorlaydi, telefoningiz esa kuniga bir marta uni olib, SMS’ni o‘z SIM-kartasidan o‘zi yuboradi.",
+"Ссылка на сегодня": "Bugungi havola",
+"Ссылка для проверки": "Sinov havolasi",
+"Номер для проверки": "Sinov raqami",
+"Ваш собственный номер. Проверочная ссылка отдаёт одно сообщение только на него.": "O‘zingizning raqamingiz. Sinov havolasi faqat shu raqamga bitta xabar beradi.",
+"Сегодня передано телефону сообщений:": "Bugun telefonga berilgan xabarlar:",
+"Сотрудников без номера телефона:": "Telefon raqami yo‘q xodimlar:",
+"Ссылка работает как ключ: не пересылайте её никому.": "Havola kalit kabi ishlaydi: uni hech kimga yubormang.",
+"Создать новую ссылку? Старая перестанет работать.": "Yangi havola yaratilsinmi? Eskisi ishlamay qoladi.",
+"Создать новую ссылку": "Yangi havola yaratish",
+"Отключить": "O‘chirish",
+"Включить и создать ссылку": "Yoqish va havola yaratish"
 }

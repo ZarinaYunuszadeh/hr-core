@@ -816,5 +816,21 @@
 "Вернуть стандартные праздники": "Restore standard holidays",
 "Эта строка добавляется в конец каждого поздравления: и ко дню рождения, и к празднику.": "This line is added to the end of every greeting, birthday and holiday alike.",
 "Например: отдел HR компании": "For example: company HR department",
-"Скопировать": "Copy"
+"Скопировать": "Copy",
+"Проверка HR Markaz: если вы читаете это сообщение, автоматическая отправка работает.": "HR Markaz test: if you are reading this message, automatic sending works.",
+"Ссылка для телефона создана заново": "Phone link regenerated",
+"Ссылка для телефона отключена": "Phone link disabled",
+"Автоматическая отправка SMS с вашего iPhone": "Automatic SMS from your iPhone",
+"Программа готовит список «номер и текст» на сегодня, а ваш телефон раз в день забирает его и сам отправляет SMS со своей SIM-карты.": "The program prepares today’s “number and text” list; your phone fetches it once a day and sends the SMS from its own SIM.",
+"Ссылка на сегодня": "Today’s link",
+"Ссылка для проверки": "Test link",
+"Номер для проверки": "Test number",
+"Ваш собственный номер. Проверочная ссылка отдаёт одно сообщение только на него.": "Your own number. The test link returns one message to this number only.",
+"Сегодня передано телефону сообщений:": "Messages handed to the phone today:",
+"Сотрудников без номера телефона:": "Employees without a phone number:",
+"Ссылка работает как ключ: не пересылайте её никому.": "The link works like a key: do not share it.",
+"Создать новую ссылку? Старая перестанет работать.": "Create a new link? The old one will stop working.",
+"Создать новую ссылку": "Create new link",
+"Отключить": "Disable",
+"Включить и создать ссылку": "Enable and create link"
 }
