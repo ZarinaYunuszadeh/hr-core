@@ -832,5 +832,9 @@
 "Создать новую ссылку? Старая перестанет работать.": "Yangi havola yaratilsinmi? Eskisi ishlamay qoladi.",
 "Создать новую ссылку": "Yangi havola yaratish",
 "Отключить": "O‘chirish",
-"Включить и создать ссылку": "Yoqish va havola yaratish"
+"Включить и создать ссылку": "Yoqish va havola yaratish",
+"Текст для проверки": "Sinov matni",
+"Служебная проверка (короткая фраза)": "Xizmat sinovi (qisqa jumla)",
+"Поздравление:": "Tabrik:",
+"Так можно посмотреть на телефоне настоящее поздравление с подписью, прежде чем оно уйдёт всем.": "Shu yo‘l bilan haqiqiy tabrikni imzosi bilan, hammaga ketishidan oldin telefonda ko‘rasiz."
 }

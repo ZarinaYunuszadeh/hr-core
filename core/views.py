@@ -152,6 +152,9 @@ def sms_feed(request, key, mode="today"):
     if mode == "test":
         phone = _sms_phone(company.sms_test_phone)
         text = _("Проверка HR Markaz: если вы читаете это сообщение, автоматическая отправка работает.")
+        h = Holiday.objects.filter(company=company, pk=company.sms_test_holiday).first() if company.sms_test_holiday else None
+        if h and h.text.strip():
+            text = h.text.strip() + (("\n\n" + company.greeting_sign) if company.greeting_sign else "")
         return JsonResponse({"messages": [{"phone": phone, "text": text}] if phone else []}, json_dumps_params={"ensure_ascii": False})
     today = timezone.localdate()
     msgs = []
@@ -197,8 +200,10 @@ def greeting(request):
             return redirect("greeting")
         company.birthday_text = P.get("text", "").strip()[:600]
         company.greeting_sign = " ".join(P.get("sign", "").split())[:200]
-        company.sms_test_phone = P.get("sms_test_phone", "").strip()[:30]
-        company.save(update_fields=["birthday_text", "greeting_sign", "sms_test_phone"])
+        company.sms_test_phone = P.get("sms_test_phone", company.sms_test_phone).strip()[:30]
+        pick = P.get("sms_test_holiday", "")
+        company.sms_test_holiday = int(pick) if pick.isdigit() and Holiday.objects.filter(company=company, pk=pick).exists() else None
+        company.save(update_fields=["birthday_text", "greeting_sign", "sms_test_phone", "sms_test_holiday"])
         for h in items:
             name = P.get(f"h{h.pk}_name", "").strip()[:120]
             if not name:
@@ -228,7 +233,7 @@ def greeting(request):
     return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "items": items, "sign": company.greeting_sign,
                                                   "sms_url": request.build_absolute_uri(reverse("sms_feed", args=[company.sms_key])) if company.sms_key else "",
                                                   "sms_test_url": request.build_absolute_uri(reverse("sms_feed_test", args=[company.sms_key])) if company.sms_key else "",
-                                                  "sms_test_phone": company.sms_test_phone, "sms_today": GreetingLog.objects.filter(company=company, date=timezone_today()).count(),
+                                                  "sms_test_phone": company.sms_test_phone, "sms_test_holiday": company.sms_test_holiday, "sms_today": GreetingLog.objects.filter(company=company, date=timezone_today()).count(),
                                                   "sms_no_phone": Employee.objects.filter(company=company, phone__in=["", "+998", "+998 "]).exclude(status=Employee.Status.DISMISSED).count(),
                                                   "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
 

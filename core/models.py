@@ -19,6 +19,7 @@ class Company(models.Model):
     signer_name = models.CharField(_("Руководитель (подписывает приказы)"), max_length=200, blank=True)
     sms_key = models.CharField(max_length=64, blank=True, db_index=True)  # секрет ссылки, по которой телефон забирает поздравления на сегодня
     sms_test_phone = models.CharField(max_length=30, blank=True)
+    sms_test_holiday = models.PositiveIntegerField(null=True, blank=True)  # какой текст отдаёт проверочная ссылка: пусто = служебная проверка
     greeting_sign = models.CharField(max_length=200, blank=True)  # подпись в конце каждого поздравления
     birthday_text = models.TextField(blank=True)  # свой текст поздравления; пусто = текст по умолчанию
     created_at = models.DateTimeField(auto_now_add=True)

@@ -832,5 +832,9 @@
 "Создать новую ссылку? Старая перестанет работать.": "Create a new link? The old one will stop working.",
 "Создать новую ссылку": "Create new link",
 "Отключить": "Disable",
-"Включить и создать ссылку": "Enable and create link"
+"Включить и создать ссылку": "Enable and create link",
+"Текст для проверки": "Test text",
+"Служебная проверка (короткая фраза)": "Service check (short phrase)",
+"Поздравление:": "Greeting:",
+"Так можно посмотреть на телефоне настоящее поздравление с подписью, прежде чем оно уйдёт всем.": "This lets you see a real greeting with the signature on a phone before it goes to everyone."
 }

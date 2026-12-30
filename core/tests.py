@@ -1233,6 +1233,13 @@ class HomeBirthdays(TestCase):
         self.assertEqual(first, [{"phone": "+998901112233", "text": "Tabrik, " + self.e.first_name + "!\n\nAlfa HR"}])
         self.assertEqual(self.client.get(url).json()["messages"], [])
         self.assertEqual(self.client.get(reverse("sms_feed_test", args=[key])).json()["messages"][0]["phone"], "+998900000001")
+        hol = Holiday.objects.filter(company=self.a, month=1, day=1).first() or Holiday.objects.create(company=self.a, name="Yangi yil", month=1, day=1, text="Yangi yil bilan")
+        self.client.force_login(self.hra)
+        self.client.post(reverse("greeting"), {"text": "Tabrik, {Ism}!", "sign": "Alfa HR", "sms_test_phone": "+998 90 000 00 01", "sms_test_holiday": str(hol.pk)})
+        self.client.logout()
+        got = self.client.get(reverse("sms_feed_test", args=[key])).json()["messages"]
+        self.assertEqual(got, [{"phone": "+998900000001", "text": hol.text.strip() + "\n\nAlfa HR"}])
+        self.assertEqual(self.client.get(url).json()["messages"], [])
         Holiday.objects.create(company=self.a, name="Bugun", month=today.month, day=today.day, text="Hammaga tabrik")
         again = self.client.get(url).json()["messages"]
         self.assertEqual(again, [{"phone": "+998901112233", "text": "Hammaga tabrik\n\nAlfa HR"}])
