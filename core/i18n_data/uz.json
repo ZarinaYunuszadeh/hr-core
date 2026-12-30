@@ -682,5 +682,22 @@
 "Вернуть встроенный": "Tayyoriga qaytish",
 "Поля шаблона": "Shablondagi maydonlar",
 "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл.": "Shablonni o‘zgartirish uchun: yuklab oling, matnni Word’da tuzating, jingalak qavsdagi maydonlarga tegmang va faylni yuklang.",
-"будет загружен после «Записать»": "«Saqlash» bosilgach yuklanadi"
+"будет загружен после «Записать»": "«Saqlash» bosilgach yuklanadi",
+"г.": "yil",
+"Работают": "Ishlayapti",
+"все, кроме уволенных": "bo‘shatilganlardan tashqari hamma",
+"На испытательном сроке": "Sinov muddatida",
+"ещё не постоянные": "hali doimiy emas",
+"Приняты в этом месяце": "Shu oyda qabul qilingan",
+"Уволены": "Bo‘shatilgan",
+"за всё время": "butun davr uchun",
+"Все люди компании в одном списке. Щелчок по фамилии открывает карточку.": "Kompaniyaning barcha xodimlari bitta ro‘yxatda. Familiyani bossangiz, kartochka ochiladi.",
+"Принять сотрудника": "Xodim qabul qilish",
+"Поиск: ФИО, должность, телефон, табельный номер": "Qidiruv: F.I.Sh., lavozim, telefon, tabel raqami",
+"Показано:": "Ko‘rsatilmoqda:",
+"Сбросить отбор": "Saralashni bekor qilish",
+"стаж": "staj",
+"Стаж": "Staj",
+"Открыть карточку": "Kartochkani ochish",
+"Изменить данные": "Ma’lumotni o‘zgartirish"
 }

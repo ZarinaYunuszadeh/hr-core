@@ -682,5 +682,22 @@
 "Вернуть встроенный": "Restore built-in",
 "Поля шаблона": "Template fields",
 "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл.": "To change a template: download it, edit the text in Word, leave the fields in curly braces, and upload the file.",
-"будет загружен после «Записать»": "will be uploaded after “Save”"
+"будет загружен после «Записать»": "will be uploaded after “Save”",
+"г.": "y",
+"Работают": "Working",
+"все, кроме уволенных": "everyone except dismissed",
+"На испытательном сроке": "On probation",
+"ещё не постоянные": "not yet permanent",
+"Приняты в этом месяце": "Hired this month",
+"Уволены": "Dismissed",
+"за всё время": "all time",
+"Все люди компании в одном списке. Щелчок по фамилии открывает карточку.": "Everyone in the company in one list. Click a name to open the card.",
+"Принять сотрудника": "Hire an employee",
+"Поиск: ФИО, должность, телефон, табельный номер": "Search: name, position, phone, personnel no.",
+"Показано:": "Shown:",
+"Сбросить отбор": "Clear filters",
+"стаж": "tenure",
+"Стаж": "Tenure",
+"Открыть карточку": "Open card",
+"Изменить данные": "Edit details"
 }

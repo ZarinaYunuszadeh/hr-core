@@ -129,30 +129,80 @@ def home(request):
 
 
 SORTS = {"name": ["last_name", "first_name"], "no": ["personnel_no"], "pos": ["unit__position__name", "last_name"], "branch": ["unit__branch__name", "last_name"], "dep": ["unit__department__name", "last_name"], "hired": ["hired_on"], "status": ["status", "last_name"]}
+LIST_COLS = ("name", "pos", "branch", "hired", "status")
 COLS = [("name", "Сотрудник"), ("no", "Табельный номер"), ("pos", "Должность"), ("branch", "Филиал"), ("dep", "Подразделение"), ("hired", "Дата приёма"), ("status", "Состояние")]
+
+
+def _tenure(start, today):
+    """Стаж словами: «2 г. 3 мес.», «5 мес.», «12 дн.»."""
+    if not start or start > today:
+        return ""
+    months = (today.year - start.year) * 12 + today.month - start.month - (1 if today.day < start.day else 0)
+    if months < 1:
+        return f"{(today - start).days} {_('дн.')}"
+    y, m = divmod(months, 12)
+    return " ".join(filter(None, [f"{y} {_('г.')}" if y else "", f"{m} {_('мес.')}" if m else ""]))
 
 
 @login_required
 def employees(request):
+    from django.utils import timezone
     u = request.user
     _finish_probation(scope.company_of(request.user))
-    qs = scope.employees_for(u)
-    q, branch, status = request.GET.get("q", "").strip(), request.GET.get("branch", ""), request.GET.get("status", "")
+    S = Employee.Status
+    today = timezone.localdate()
+    scoped = scope.employees_for(u)
+    q, branch, status, new = request.GET.get("q", "").strip(), request.GET.get("branch", ""), request.GET.get("status", ""), request.GET.get("new", "") == "1"
+    if status not in S.values:
+        status = ""
+    month = Q(hired_on__year=today.year, hired_on__month=today.month)
+    working = scoped.exclude(status=S.DISMISSED)
+    per_branch = {}
+    for b in working.exclude(unit=None).values_list("unit__branch_id", flat=True):
+        per_branch[b] = per_branch.get(b, 0) + 1
+    qs = scoped
     if q:
-        qs = qs.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(personnel_no__icontains=q) | Q(unit__position__name__icontains=q))
+        qs = qs.filter(Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(personnel_no__icontains=q) | Q(unit__position__name__icontains=q) | Q(phone__icontains=q))
     if branch.isdigit():
         qs = qs.filter(unit__branch_id=branch)
-    qs = qs.filter(status=status) if status else qs.exclude(status=Employee.Status.DISMISSED)
+    qs = qs.filter(status=status) if status else qs.exclude(status=S.DISMISSED)
+    if new:
+        qs = qs.filter(month)
     sort, direction = request.GET.get("sort", "name"), request.GET.get("dir", "asc")
-    fields = SORTS.get(sort, SORTS["name"])
-    qs = qs.order_by(*[("-" if direction == "desc" else "") + f for f in fields])
+    if sort not in SORTS:
+        sort = "name"
+    qs = qs.order_by(*[("-" if direction == "desc" else "") + f for f in SORTS[sort]]).select_related("unit__position", "unit__branch", "unit__department").defer("photo")
     base = request.GET.copy()
-    base.pop("sort", None)
-    base.pop("dir", None)
+    for k in ("sort", "dir", "format"):
+        base.pop(k, None)
+
+    def link(**change):
+        p = base.copy()
+        for k, v in change.items():
+            p.pop(k, None)
+            if v:
+                p[k] = v
+        return "?" + p.urlencode() if p else "?"
+
     cols = [{"key": k, "label": _(l), "on": k == sort, "desc": k == sort and direction == "desc",
-             "url": "?" + "&".join(filter(None, [base.urlencode(), f"sort={k}", "dir=desc" if k == sort and direction != "desc" else "dir=asc"]))} for k, l in COLS]
-    return render(request, "core/employees.html", {"rows": qs, "q": q, "branch": branch, "status": status, "cols": cols, "sort": sort, "dir": direction,
-                                                   "branches": Branch.objects.filter(company=scope.company_of(u)), "statuses": Employee.Status.choices})
+             "url": "?" + "&".join(filter(None, [base.urlencode(), f"sort={k}", "dir=desc" if k == sort and direction != "desc" else "dir=asc"]))} for k, l in COLS if k in LIST_COLS]
+    rows = list(qs)
+    for e in rows:
+        e.tenure = _tenure(e.hired_on, e.dismissed_on or today)
+        e.initials = ((e.last_name[:1] + e.first_name[:1]) or "?").upper()
+        e.tone = (e.pk or 0) % 5
+    if request.GET.get("format") == "xlsx":
+        from . import importer
+        return _serve(importer.people_bytes(scope.company_of(u).name, rows, today, sees_pay=False), Attachment.TYPES["xlsx"], f"{_('Сотрудники')} {today:%d.%m.%Y}.xlsx", inline=False)
+    plain = not status and not new
+    tiles = [{"label": _("Работают"), "n": working.count(), "url": link(status="", new=""), "on": plain, "hint": _("все, кроме уволенных")},
+             {"label": _("На испытательном сроке"), "n": scoped.filter(status=S.PROBATION).count(), "url": link(status=S.PROBATION, new=""), "on": status == S.PROBATION and not new, "hint": _("ещё не постоянные")},
+             {"label": _("Приняты в этом месяце"), "n": working.filter(month).count(), "url": link(status="", new="1"), "on": new, "hint": f"{today:%m.%Y}"},
+             {"label": _("Уволены"), "n": scoped.filter(status=S.DISMISSED).count(), "url": link(status=S.DISMISSED, new=""), "on": status == S.DISMISSED, "hint": _("за всё время")}]
+    brs = list(Branch.objects.filter(company=scope.company_of(u)).order_by("name"))
+    chips = [{"label": _("Все филиалы"), "n": working.count(), "url": link(branch=""), "on": not branch}] + [{"label": b.name, "n": per_branch.get(b.pk, 0), "url": link(branch=str(b.pk)), "on": branch == str(b.pk)} for b in brs]
+    return render(request, "core/employees.html", {"rows": rows, "q": q, "branch": branch, "status": status, "new": new, "cols": cols, "sort": sort, "dir": direction, "tiles": tiles, "chips": chips,
+                                                   "filtered": bool(q or branch or status or new), "xlsx": link(format="xlsx") if base else "?format=xlsx"})
 
 
 @login_required

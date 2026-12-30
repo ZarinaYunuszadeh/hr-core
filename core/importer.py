@@ -261,3 +261,41 @@ def apply(company, user, struct, emps):
         HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=r["hired"], employee=e, to_unit=units[r["key"]], author=user).post()
     AuditLog.objects.create(company=company, user=user, action="import", target="Excel", details=f"+{made} / ~{changed} / {len(emps)}")
     return made, changed, len(emps)
+
+
+def people_bytes(company_name, rows, today, sees_pay=False):
+    """Список сотрудников в Excel: то, что сейчас отобрано на экране."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from .i18n import t as _
+    wb = Workbook()
+    ws = wb.active
+    ws.title = str(_("Сотрудники"))[:31]
+    ws["A1"] = f"{company_name}. {_('Сотрудники')}, {today:%d.%m.%Y}"
+    ws["A1"].font = Font(name="Arial", size=13, bold=True)
+    head = ["№", _("Сотрудник"), _("Табельный номер"), _("Телефон"), _("Должность"), _("Подразделение"), _("Филиал"), _("Дата приёма"), _("Стаж"), _("Состояние")]
+    thin = Side(style="thin", color="C9DADB")
+    for c, h in enumerate(head, 1):
+        x = ws.cell(row=3, column=c, value=str(h))
+        x.font = Font(name="Arial", bold=True, color="0C3A41")
+        x.fill = PatternFill("solid", fgColor="DDF6F7")
+        x.alignment = Alignment(vertical="center", wrap_text=True)
+        x.border = Border(top=thin, bottom=thin, left=thin, right=thin)
+    for i, e in enumerate(rows, 1):
+        u = e.unit
+        vals = [i, e.full_name, e.personnel_no, e.phone, u.position.name if u else "", u.department.name if u else "", u.branch.name if u else "", e.hired_on, getattr(e, "tenure", ""), str(e.get_status_display())]
+        for c, v in enumerate(vals, 1):
+            x = ws.cell(row=3 + i, column=c, value=v)
+            x.font = Font(name="Arial")
+            x.border = Border(top=thin, bottom=thin, left=thin, right=thin)
+            if c == 8 and v:
+                x.number_format = "DD.MM.YYYY"
+    for c, w in enumerate([5, 32, 12, 18, 28, 26, 22, 13, 12, 18], 1):
+        ws.column_dimensions[chr(64 + c)].width = w
+    ws.freeze_panes = "A4"
+    if rows:
+        ws.auto_filter.ref = f"A3:J{3 + len(rows)}"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

@@ -173,6 +173,25 @@ details.dd{position:relative;display:inline-block}details.dd>summary{list-style:
 .otb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.btn.sm{min-height:32px;padding:0 12px;font-size:13px}label.btn{cursor:pointer}.tfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .chipx.own{background:#FFF1DC;color:#8A5A12}.ofn{grid-column:1/-1;color:var(--pd);font-size:13px}.ofl{grid-column:1/-1}.ofl summary{cursor:pointer;color:var(--mut);font-size:13px}.ofl code{display:inline-block;background:var(--foam);color:var(--pd);border-radius:6px;padding:1px 6px;margin:2px 0;font-size:12px}
 @media(max-width:700px){.orow,.otpl{grid-template-columns:1fr}.otb{justify-content:flex-start}}
+.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}.phead h1{margin:0}.phead .sub{margin:4px 0 0}.phead .ac{margin:0}.phead .btn svg{vertical-align:-3px}
+.etiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.etile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink);text-decoration:none;display:block;transition:border-color .15s,box-shadow .15s}
+.etile:hover{border-color:var(--p2);box-shadow:0 6px 18px rgba(14,154,167,.10)}.etile span{display:block;color:var(--mut);font-size:13px}.etile b{display:block;font:600 27px/1.2 Manrope,sans-serif;letter-spacing:-.02em;margin-top:4px}.etile em{font-style:normal;font-size:12px;color:var(--mut)}
+.etile.on{border-color:var(--p);background:linear-gradient(180deg,#fff,var(--foam));box-shadow:inset 0 0 0 1px var(--p)}.etile.on b{color:var(--pd)}
+.ebar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.echips{display:flex;gap:6px;flex-wrap:wrap}
+.echip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:500}
+.echip i{font-style:normal;font-size:12px;color:var(--mut);background:var(--bg);border-radius:999px;padding:1px 7px}.echip:hover{border-color:var(--p2)}.echip.on{background:var(--pd);border-color:var(--pd);color:#fff}.echip.on i{background:rgba(255,255,255,.18);color:#fff}
+.esearch{position:relative;flex:1 1 280px;max-width:400px;margin:0}.esearch svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}.esearch input[type=search]{width:100%;padding-left:38px}
+.efound{display:flex;gap:14px;align-items:center;color:var(--mut);font-size:13px;margin:10px 2px 8px}.efound b{color:var(--ink);font-weight:600}.efound a{color:var(--pd)}
+table.emp td{vertical-align:middle;padding-top:10px;padding-bottom:10px}table.emp tbody tr:hover{background:var(--bg)}
+.eperson{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}.eperson b{display:block;font-weight:600;color:var(--ink)}.eperson:hover b{color:var(--pd)}.eperson small,.e2 small{display:block;color:var(--mut);font-size:12.5px;margin-top:1px}
+.eav{flex:none;width:38px;height:38px;border-radius:12px;object-fit:cover;display:grid;place-items:center;font:600 13px Manrope,sans-serif;letter-spacing:.02em}
+.eav.t0{background:#DDF6F7;color:#0A6F7A}.eav.t1{background:#FFF1DC;color:#8A5A12}.eav.t2{background:#E7F0FF;color:#2B5BA8}.eav.t3{background:#FFE9E0;color:#A04A25}.eav.t4{background:#E8F6EA;color:#2E7240}
+.e2 b{display:block;font-weight:500;color:var(--ink)}.ebr{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;color:var(--ink);white-space:nowrap}
+.eact{width:44px;text-align:right}.edot{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:var(--mut);font-size:20px;line-height:1}.edot:hover,details.dd[open]>.edot{background:var(--foam);color:var(--pd)}
+.ddm.r{left:auto;right:0;min-width:210px}.ddm{text-align:left}table.emp .tw,.tw:has(table.emp){overflow:visible}
+@media(max-width:900px){.etiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tw:has(table.emp){overflow-x:auto}}
+@media print{.etiles,.ebar,.efound a,.np,.phead .ac{display:none!important}.eav{display:none}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
 <div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">{% include "core/_logo.html" %}HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>

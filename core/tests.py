@@ -974,3 +974,51 @@ class RotationOrder(TestCase):
             self.assertIn(part, t)
         self.assertNotIn("{", t)
         self.assertNotIn(reverse("rotation") + '"', self.client.get(reverse("employees")).content.decode())
+
+
+class EmployeeList(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.e = hire(self.a, self.ua, self.hra, name="Karimova")
+        self.b, self.ub, self.ub2, self.hrb = make_company("beta")
+        hire(self.b, self.ub, self.hrb, name="Begona")
+        self.client.force_login(self.hra)
+
+    def test_tiles_chips_actions_and_filters(self):
+        from django.utils import timezone
+        html = self.client.get(reverse("employees")).content.decode()
+        self.assertIn("Karimova", html)
+        self.assertNotIn("Begona", html)
+        self.assertEqual(html.count('<a class="etile'), 4)
+        for name in ("move", "dismiss", "employee_edit"):
+            self.assertIn(reverse(name, args=[self.e.pk]), html)
+        self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"branch": self.ua2.branch.pk}).content.decode())
+        self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"status": "dismissed"}).content.decode())
+        Employee.objects.filter(pk=self.e.pk).update(hired_on=timezone.localdate().replace(day=1))
+        self.assertIn("Karimova", self.client.get(reverse("employees"), {"new": "1"}).content.decode())
+        Employee.objects.filter(pk=self.e.pk).update(hired_on="2020-01-15")
+        self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"new": "1"}).content.decode())
+        self.assertEqual(self.client.get(reverse("employees"), {"status": "x", "sort": "zzz"}).status_code, 200)
+
+    def test_excel_and_manager_has_no_actions(self):
+        import io
+        from openpyxl import load_workbook
+        r = self.client.get(reverse("employees"), {"format": "xlsx"})
+        ws = load_workbook(io.BytesIO(r.content)).active
+        names = [c.value for c in ws["B"] if c.value]
+        self.assertTrue(any("Karimova" in n for n in names))
+        self.assertFalse(any("Begona" in n for n in names))
+        m = User.objects.create_user("m7", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        html = self.client.get(reverse("employees")).content.decode()
+        self.assertIn("Karimova", html)
+        self.assertNotIn(reverse("dismiss", args=[self.e.pk]), html)
+
+    def test_tenure_words(self):
+        import datetime
+        from .views import _tenure
+        d = datetime.date
+        self.assertEqual(_tenure(d(2024, 9, 30), d(2026, 12, 30)), "2 г. 3 мес.")
+        self.assertEqual(_tenure(d(2026, 12, 18), d(2026, 12, 30)), "12 дн.")
+        self.assertEqual(_tenure(d(2026, 1, 31), d(2026, 12, 30)), "10 мес.")
+        self.assertEqual(_tenure(None, d(2026, 12, 30)), "")
