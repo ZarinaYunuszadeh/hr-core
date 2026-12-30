@@ -190,7 +190,6 @@ details.dd{position:relative;display:inline-block}details.dd>summary{list-style:
 <a href="{% url 'documents' %}" class="{% if n in 'documents document dismiss_pick rotation' %}cur{% endif %}">{% t "Кадровые документы" %}</a>
 <a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">{% t "Штатное расписание" %}</a>
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
-<a href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a>
 </div>{% endif %}{% endwith %}
 {% if request.user.can_edit_hr %}{% with rn='recruiting candidates candidate candidate_new candidate_edit candidate_accept' %}<a href="{% url 'recruiting' %}" class="{% if n in rn %}on{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.700-4.700"/></svg>{% t "Подбор персонала" %}</a>
 {% if n in rn %}<div class="subs"><a href="{% url 'recruiting' %}" class="{% if n == 'recruiting' %}cur{% endif %}">{% t "Рабочий стол" %}</a><a href="{% url 'candidates' %}" class="{% if n in 'candidates candidate candidate_new candidate_edit candidate_accept' %}cur{% endif %}">{% t "Кандидаты" %}</a></div>{% endif %}{% endwith %}{% endif %}
