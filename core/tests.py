@@ -1154,7 +1154,7 @@ class HomeBirthdays(TestCase):
         from django.utils import timezone
         today = timezone.localdate()
         html = self.client.get(reverse("home")).content.decode()
-        self.assertIn("даты рождения не внесены", html)
+        self.assertNotIn("Начальная страница", html)
         Employee.objects.filter(pk=self.e.pk).update(birth_date=today.replace(year=1995), phone="+998 90 111 22 33")
         Employee.objects.filter(pk=self.e2.pk).update(birth_date=(today + datetime.timedelta(days=3)).replace(year=1990))
         html = self.client.get(reverse("home")).content.decode()
@@ -1175,3 +1175,41 @@ class HomeBirthdays(TestCase):
         m = User.objects.create_user("m3", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
         self.client.force_login(m)
         self.assertEqual(self.client.get(reverse("greeting")).status_code, 403)
+
+    def test_holidays_default_set_edit_and_banner(self):
+        from django.utils import timezone
+        from .models import Holiday
+        today = timezone.localdate()
+        page = self.client.get(reverse("greeting")).content.decode()
+        self.assertEqual(Holiday.objects.filter(company=self.a).count(), 9)
+        self.assertIn("Навруз", page)
+        self.assertEqual(Holiday.objects.filter(company=self.a, month=None).count(), 2)
+        h = Holiday.objects.get(company=self.a, month=9, day=1)
+        data = {"text": ""}
+        for x in Holiday.objects.filter(company=self.a):
+            data.update({f"h{x.pk}_name": x.name, f"h{x.pk}_date": x.date_text, f"h{x.pk}_text": x.text, f"h{x.pk}_on": "1"})
+        data.update({f"h{h.pk}_date": f"{today:%d.%m}", f"h{h.pk}_text": "Umumiy tabrik hammaga", "new_name": "Kompaniya kuni", "new_date": f"{today:%d.%m.%Y}", "new_text": "Tug‘ilgan kunimiz"})
+        self.client.post(reverse("greeting"), data)
+        self.assertEqual(Holiday.objects.filter(company=self.a).count(), 10)
+        self.assertEqual(Holiday.objects.get(name="Kompaniya kuni").year, today.year)
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("Сегодня праздник:", html)
+        self.assertIn("Umumiy tabrik hammaga", html)
+        self.assertIn("Поздравьте коллектив с праздником", html)
+        data[f"h{h.pk}_date"] = "45.13"
+        for k in ("new_name", "new_date", "new_text"):
+            data.pop(k)
+        self.client.post(reverse("greeting"), data)
+        h.refresh_from_db()
+        self.assertEqual((h.month, h.day), (today.month, today.day))
+        self.client.post(reverse("greeting"), {"delete": str(h.pk)})
+        self.assertFalse(Holiday.objects.filter(pk=h.pk).exists())
+        b, ub, ub2, hrb = make_company("beta")
+        self.client.force_login(hrb)
+        self.assertNotIn("Umumiy tabrik", self.client.get(reverse("home")).content.decode())
+        self.client.post(reverse("greeting"), {"delete": str(Holiday.objects.filter(company=self.a).first().pk)})
+        self.assertEqual(Holiday.objects.filter(company=self.a).count(), 9)
+        self.client.force_login(self.hra)
+        self.client.post(reverse("greeting"), {"defaults": "1"})
+        self.assertEqual(Holiday.objects.filter(company=self.a).count(), 9)
+        self.assertFalse(Holiday.objects.filter(name="Kompaniya kuni").exists())

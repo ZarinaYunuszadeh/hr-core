@@ -15,6 +15,7 @@ from .forms import CandidateForm, SetupForm, UnitForm
 from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, PositionForm, TemplateTextForm, TemplateUploadForm, UploadForm
 from .models import Candidate, CandidateEvent
 from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
+from .models import Holiday
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -74,19 +75,98 @@ def _greeting_default():
     return _("Уважаемая(ый) {Ism}! Коллектив {Kompaniya} от всей души поздравляет вас с днём рождения. Желаем здоровья, счастья и успехов в работе!")
 
 
+def _holiday_defaults():
+    """Праздники с постоянной датой и два переходящих без даты: их дату на год вписывает пользователь."""
+    return [
+        (1, 1, _("Новый год"), _("Дорогие коллеги! Поздравляем вас с Новым годом! Пусть новый год принесёт здоровье, радость и новые успехи каждому из вас и вашим семьям.")),
+        (3, 8, _("Международный женский день"), _("Дорогие коллеги! Поздравляем с 8 Марта! Желаем здоровья, радости, тепла и весеннего настроения.")),
+        (3, 21, _("Навруз"), _("Дорогие коллеги! Поздравляем с праздником Навруз! Пусть весна принесёт в каждый дом достаток, мир и хорошее настроение.")),
+        (5, 9, _("День памяти и почестей"), _("Уважаемые коллеги! Поздравляем с Днём памяти и почестей. Мира, здоровья и благополучия вам и вашим близким.")),
+        (9, 1, _("День независимости"), _("Уважаемые коллеги! Поздравляем с Днём независимости! Желаем мира, благополучия и успехов.")),
+        (10, 1, _("День учителей и наставников"), _("Уважаемые коллеги! Поздравляем с Днём учителей и наставников. Спасибо всем, кто делится знаниями и опытом.")),
+        (12, 8, _("День Конституции"), _("Уважаемые коллеги! Поздравляем с Днём Конституции! Желаем здоровья и благополучия.")),
+        (None, None, _("Рамазан хайит"), _("Дорогие коллеги! Поздравляем с праздником Рамазан хайит! Мира, здоровья и благополучия вам и вашим семьям.")),
+        (None, None, _("Курбан хайит"), _("Дорогие коллеги! Поздравляем с праздником Курбан хайит! Мира, здоровья и благополучия вам и вашим семьям.")),
+    ]
+
+
+def _holidays(company):
+    """Список праздников компании; при первом обращении создаётся стандартный набор."""
+    if not Holiday.objects.filter(company=company).exists():
+        Holiday.objects.bulk_create([Holiday(company=company, month=m, day=d, name=n, text=t) for m, d, n, t in _holiday_defaults()])
+    return sorted(Holiday.objects.filter(company=company), key=lambda h: (h.month is None, h.month or 0, h.day or 0, h.name))
+
+
+def _parse_day(text):
+    """«01.01» — каждый год; «20.03.2027» — только в этом году. Возвращает (месяц, день, год) или None."""
+    import datetime
+    parts = [p for p in (text or "").strip().replace("/", ".").replace("-", ".").split(".") if p]
+    if len(parts) not in (2, 3) or not all(p.isdigit() for p in parts):
+        return None
+    d, m = int(parts[0]), int(parts[1])
+    y = int(parts[2]) if len(parts) == 3 else None
+    if y is not None and y < 100:
+        y += 2000
+    try:
+        datetime.date(y or 2028, m, d)
+    except ValueError:
+        return None
+    return m, d, y
+
+
 @login_required
+@transaction.atomic
 def greeting(request):
-    """Текст поздравления с днём рождения: один на компанию, с полями {Ism}, {F.I.Sh.}, {Kompaniya}."""
+    """Поздравления: текст ко дню рождения (с именем) и общие тексты к праздникам (без имени)."""
     u = request.user
     scope.require_hr(u)
     company = scope.company_of(u)
+    items = _holidays(company)
+    bad = []
     if request.method == "POST":
-        company.birthday_text = "" if request.POST.get("reset") else request.POST.get("text", "").strip()[:600]
+        P = request.POST
+        if P.get("reset"):
+            company.birthday_text = ""
+            company.save(update_fields=["birthday_text"])
+            return redirect("greeting")
+        if P.get("defaults"):
+            Holiday.objects.filter(company=company).delete()
+            _holidays(company)
+            messages.success(request, _("Праздники и тексты восстановлены на языке программы"))
+            return redirect("greeting")
+        if P.get("delete", "").isdigit():
+            Holiday.objects.filter(company=company, pk=P["delete"]).delete()
+            return redirect("greeting")
+        company.birthday_text = P.get("text", "").strip()[:600]
         company.save(update_fields=["birthday_text"])
-        messages.success(request, _("Записано"))
+        for h in items:
+            name = P.get(f"h{h.pk}_name", "").strip()[:120]
+            if not name:
+                continue
+            raw = P.get(f"h{h.pk}_date", "").strip()
+            when = _parse_day(raw) if raw else (None, None, None)
+            if when is None:
+                bad.append(name)
+                when = (h.month, h.day, h.year)
+            h.name, h.text, h.active = name, P.get(f"h{h.pk}_text", "").strip()[:600], bool(P.get(f"h{h.pk}_on"))
+            h.month, h.day, h.year = when
+            h.save()
+        name = P.get("new_name", "").strip()[:120]
+        if name:
+            raw = P.get("new_date", "").strip()
+            when = _parse_day(raw) if raw else (None, None, None)
+            if when is None:
+                bad.append(name)
+            else:
+                Holiday.objects.create(company=company, name=name, month=when[0], day=when[1], year=when[2], text=P.get("new_text", "").strip()[:600])
+        if bad:
+            messages.error(request, _("Дата введена неверно:") + " " + ", ".join(bad) + ". " + _("Пример: 01.01 или 20.03.2027"))
+        else:
+            messages.success(request, _("Записано"))
         return redirect("greeting")
     text = company.birthday_text or _greeting_default()
-    return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
+    return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "items": items,
+                                                  "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
 
 
 @login_required
@@ -146,8 +226,13 @@ def home(request):
         bdays.append({"e": e, "date": d, "days": days, "today": days == 0, "text": text, "initials": ((e.last_name[:1] + e.first_name[:1]) or "?").upper(), "tone": e.pk % 5,
                       "phone": "".join(ch for ch in e.phone if ch.isdigit() or ch == "+") if e.phone and len(e.phone.strip()) > 6 else ""})
     b_today = [b for b in bdays if b["today"]]
+    hols = sorted(((h.next_date(today), h) for h in _holidays(company)), key=lambda x: (x[0] is None, x[0] or today))
+    hols = [{"h": h, "date": d, "days": (d - today).days, "today": d == today, "text": h.text} for d, h in hols if d and (d - today).days <= 10]
+    h_today = [x for x in hols if x["today"]]
     # Задачи с приоритетом: 1 — срочно, 2 — на этой неделе, 3 — когда будет время
     tasks = []
+    if h_today:
+        tasks.append((1, _("Поздравьте коллектив с праздником"), ", ".join(x["h"].name for x in h_today), "#bday"))
     if b_today:
         tasks.append((1, _("Поздравьте с днём рождения") + f": {len(b_today)}", ", ".join(b["e"].full_name for b in b_today[:3]), "#bday"))
     if probation:
@@ -178,7 +263,7 @@ def home(request):
         "hired_m": hired_m, "fired_m": fired_m, "fill": round(total / t_units * 100) if t_units else 0,
         "docs_m": scope.documents_for(u).filter(date__gte=m0).count(),
         "tasks": tasks, "docs": recent, "bdays": bdays, "b_today": b_today, "b_next": bdays[0] if bdays and not b_today else None,
-        "b_later": (soon[0] if soon and not bdays else None), "no_birth": no_birth, "has_birth": bool(soon),
+        "b_later": (soon[0] if soon and not bdays else None), "no_birth": no_birth, "has_birth": bool(soon), "h_today": h_today, "h_soon": [x for x in hols if not x["today"]], "b_soon": [b for b in bdays if not b["today"]],
         "by_branch": [(n, c, round(c / mxb * 100)) for n, c in sorted(by_branch.items())],
         "donut": _donut([(_("Работает"), total - len(probation), "#0E9AA7"), (_("Испытательный срок"), len(probation), "#FFB454"), (_("Вакантно"), vacant, "#D5E6E8")]),
         "donut_urls": [reverse("employees"), reverse("employees") + "?show=probation", reverse("staff") + "?vacant=1"],

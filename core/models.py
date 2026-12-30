@@ -94,6 +94,41 @@ class Position(CompanyOwned):
         return self.name
 
 
+class Holiday(CompanyOwned):
+    """Праздник компании с готовым текстом общего поздравления (без имени)."""
+    name = models.CharField(max_length=120)
+    month = models.PositiveSmallIntegerField(null=True, blank=True)
+    day = models.PositiveSmallIntegerField(null=True, blank=True)
+    year = models.PositiveSmallIntegerField(null=True, blank=True)  # задан: дата только на этот год (переходящие праздники)
+    text = models.TextField(blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["month", "day", "name"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def date_text(self):
+        if not (self.month and self.day):
+            return ""
+        return f"{self.day:02d}.{self.month:02d}" + (f".{self.year}" if self.year else "")
+
+    def next_date(self, today):
+        import datetime
+        if not (self.month and self.day and self.active):
+            return None
+        for y in ([self.year] if self.year else [today.year, today.year + 1]):
+            try:
+                d = datetime.date(y, self.month, self.day)
+            except ValueError:
+                continue
+            if d >= today:
+                return d
+        return None
+
+
 CURRENCIES = [("UZS", "so‘m"), ("USD", "$")]
 
 

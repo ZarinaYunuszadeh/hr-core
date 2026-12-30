@@ -1,8 +1,14 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
-<h1>{% t "Поздравление с днём рождения" %}</h1><p class="sub">{% t "Один текст на всю компанию. Имя сотрудника программа подставит сама." %}</p>
-<form method="post" class="oset gen">{% csrf_token %}<section class="ocard">
-<div class="orow" style="border-top:0;grid-template-columns:1fr"><textarea name="text" rows="5" maxlength="600" aria-label="{% t "Текст поздравления" %}">{{ text }}</textarea>
-<div class="fhelp" style="grid-column:1;margin-top:0">{% t "Поля:" %} <code>{Ism}</code> <code>{F.I.Sh.}</code> <code>{Kompaniya}</code></div></div>
-<div class="gprev"><span class="mut">{% t "Так увидит сотрудник:" %}</span><p>{{ sample }}</p></div></section>
-<div class="ac"><button class="btn p">{% t "Записать" %}</button>{% if own %}<button class="btn" name="reset" value="1">{% t "Вернуть текст по умолчанию" %}</button>{% endif %}<a class="btn" href="{% url 'home' %}">{% t "← На главную" %}</a></div></form>
+<h1>{% t "Поздравления" %}</h1><p class="sub">{% t "Готовые тексты: ко дню рождения с именем сотрудника, к праздникам один общий текст для всех." %}</p>
+<form method="post" class="oset gen" style="max-width:860px">{% csrf_token %}
+<section class="ocard"><div class="ohead"><span class="onum">1</span><div><h3>{% t "День рождения" %}</h3><p>{% t "Имя сотрудника программа подставит сама." %} {% t "Поля:" %} <code>{Ism}</code> <code>{F.I.Sh.}</code> <code>{Kompaniya}</code></p></div></div>
+<textarea name="text" rows="3" maxlength="600" style="width:100%" aria-label="{% t "Текст поздравления" %}">{{ text }}</textarea>
+<div class="gprev"><span class="mut">{% t "Так увидит сотрудник:" %}</span><p>{{ sample }}</p></div>
+{% if own %}<div class="ac" style="margin:10px 0 0"><button class="btn sm" name="reset" value="1">{% t "Вернуть текст по умолчанию" %}</button></div>{% endif %}</section>
+<section class="ocard"><div class="ohead"><span class="onum">2</span><div><h3>{% t "Праздники" %}</h3><p>{% t "В день праздника текст появится на главной странице. Дата 01.01 повторяется каждый год, дата с годом (20.03.2027) действует один раз." %}</p></div></div>
+{% for h in items %}<div class="hol{% if not h.date_text %} nod{% endif %}"><div class="holh"><input type="text" name="h{{ h.pk }}_name" value="{{ h.name }}" maxlength="120" aria-label="{% t "Название праздника" %}"><input type="text" class="hdate" name="h{{ h.pk }}_date" value="{{ h.date_text }}" placeholder="{% t "дд.мм" %}" maxlength="10" inputmode="numeric" aria-label="{% t "Дата" %}"><label class="hon"><input type="checkbox" name="h{{ h.pk }}_on"{% if h.active %} checked{% endif %}> {% t "включён" %}</label><button class="hdel" name="delete" value="{{ h.pk }}" title="{% t "Удалить" %}" aria-label="{% t "Удалить" %}">×</button></div>
+{% if not h.date_text %}<div class="hwarn">{% t "Дата не указана: этот праздник переходящий. Впишите дату на нужный год, например 20.03.2027." %}</div>{% endif %}
+<textarea name="h{{ h.pk }}_text" rows="2" maxlength="600" aria-label="{% t "Текст поздравления" %}">{{ h.text }}</textarea></div>{% endfor %}
+<div class="hol new"><div class="holh"><input type="text" name="new_name" placeholder="{% t "Свой праздник: название" %}" maxlength="120"><input type="text" class="hdate" name="new_date" placeholder="{% t "дд.мм" %}" maxlength="10" inputmode="numeric"></div><textarea name="new_text" rows="2" maxlength="600" placeholder="{% t "Текст поздравления" %}"></textarea></div></section>
+<div class="ac"><button class="btn p">{% t "Записать" %}</button><a class="btn" href="{% url 'home' %}">{% t "← На главную" %}</a><button class="btn" name="defaults" value="1" style="margin-left:auto" onclick="return confirm('{% t "Вернуть стандартный список праздников? Ваши правки в праздниках будут заменены." %}')">{% t "Вернуть стандартные праздники" %}</button></div></form>
 {% endblock %}
