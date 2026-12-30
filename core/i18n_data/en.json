@@ -708,5 +708,10 @@
 "Следующий месяц": "Next month",
 "Этот месяц": "This month",
 "За всё время": "All time",
-"Показать": "Show"
+"Показать": "Show",
+"Работали на конец периода": "Working at period end",
+"дд.мм.гггг": "dd.mm.yyyy",
+"Начало периода": "Period start",
+"Конец периода": "Period end",
+"Дата введена неверно. Пример: 01.12.2026": "The date is not valid. Example: 01.12.2026"
 }

@@ -158,20 +158,37 @@ def employees(request):
     q, branch, show, period = G.get("q", "").strip(), G.get("branch", ""), G.get("show", ""), G.get("period", "")
     if show not in ("hired", "left", "probation"):
         show = ""
-    # Период: месяц «ГГГГ-ММ» (по умолчанию текущий) или «all» — за всё время. Будущие месяцы не показываем.
-    this = f"{today:%Y-%m}"
+
+    def day(text):
+        """Дата, набранная руками: 01.12.2026 (допускаем 1.12.26 и 2026-12-01)."""
+        text = (text or "").strip()
+        for fmt in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"):
+            try:
+                return datetime.datetime.strptime(text, fmt).date()
+            except ValueError:
+                pass
+        return None
+
+    # Период: даты «с» и «по» (по умолчанию текущий месяц) или period=all — за всё время.
+    month_start = today.replace(day=1)
+    month_end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
     start = end = None
+    bad = False
     if period != "all":
-        try:
-            y, m = (int(x) for x in period.split("-"))
-            start = datetime.date(y, m, 1)
-        except (ValueError, TypeError):
-            start = today.replace(day=1)
-        if start > today:
-            start = today.replace(day=1)
-        end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
-        period = f"{start:%Y-%m}"
-    current = period in ("all", this)
+        period = ""
+        raw_from, raw_to = G.get("from", ""), G.get("to", "")
+        start, end = day(raw_from), day(raw_to)
+        bad = bool((raw_from.strip() and not start) or (raw_to.strip() and not end))
+        if start and not end:
+            end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
+        elif end and not start:
+            start = end.replace(day=1)
+        elif not start:
+            start, end = month_start, month_end
+        if start > end:
+            start, end = end, start
+    is_now = bool(start) and (start, end) == (month_start, month_end)
+    current = period == "all" or end >= today
     in_hired = Q(hired_on__range=(start, end)) if start else Q(hired_on__isnull=False)
     in_left = Q(status=S.DISMISSED) & (Q(dismissed_on__range=(start, end)) if start else Q())
     # Кто числился на конец периода: принят не позже конца месяца и не уволен к этому дню
@@ -191,8 +208,12 @@ def employees(request):
         sort = "name"
     qs = qs.order_by(*[("-" if direction == "desc" else "") + f for f in SORTS[sort]]).select_related("unit__position", "unit__branch", "unit__department").defer("photo")
     base = G.copy()
-    for k in ("sort", "dir", "format", "status", "new"):
+    for k in ("sort", "dir", "format", "status", "new", "from", "to", "period"):
         base.pop(k, None)
+    if period == "all":
+        base["period"] = "all"
+    elif not is_now:
+        base["from"], base["to"] = f"{start:%d.%m.%Y}", f"{end:%d.%m.%Y}"
 
     def link(**change):
         p = base.copy()
@@ -212,19 +233,22 @@ def employees(request):
     if G.get("format") == "xlsx":
         from . import importer
         return _serve(importer.people_bytes(scope.company_of(u).name, rows, today, sees_pay=False), Attachment.TYPES["xlsx"], f"{_('Сотрудники')} {today:%d.%m.%Y}.xlsx", inline=False)
-    span = _("за всё время") if not start else f"{start:%m.%Y}"
-    tiles = [{"label": _("Работают") if current else _("Работали на конец месяца"), "n": working.count(), "url": link(show=""), "on": not show, "hint": _("сейчас") if current else f"{end:%d.%m.%Y}"},
+    span = _("за всё время") if not start else f"{start:%d.%m.%Y} – {end:%d.%m.%Y}"
+    tiles = [{"label": _("Работают") if current else _("Работали на конец периода"), "n": working.count(), "url": link(show=""), "on": not show, "hint": _("сейчас") if current else f"{end:%d.%m.%Y}"},
              {"label": _("Принято"), "n": scoped.filter(in_hired).count(), "url": link(show="hired"), "on": show == "hired", "hint": span},
              {"label": _("Уволено"), "n": scoped.filter(in_left).count(), "url": link(show="left"), "on": show == "left", "hint": span},
              {"label": _("На испытательном сроке"), "n": scoped.filter(status=S.PROBATION).count(), "url": link(show="probation"), "on": show == "probation", "hint": _("сейчас")}]
     brs = list(Branch.objects.filter(company=scope.company_of(u)).order_by("name"))
     chips = [{"label": _("Все филиалы"), "n": working.count(), "url": link(branch=""), "on": not branch}] + [{"label": b.name, "n": per_branch.get(b.pk, 0), "url": link(branch=str(b.pk)), "on": branch == str(b.pk)} for b in brs]
-    prev = (start - datetime.timedelta(days=1)) if start else None
-    nxt = (end + datetime.timedelta(days=1)) if start and period != this else None
-    nav = {"value": "" if period == "all" else period, "max": this, "all": period == "all", "prev": link(period=f"{prev:%Y-%m}") if prev else "", "next": link(period=f"{nxt:%Y-%m}") if nxt else "",
-           "all_url": link(period="all"), "now_url": link(period=""), "is_now": period == this}
+    def month_link(d):
+        return link(period="", **{"from": f"{d.replace(day=1):%d.%m.%Y}", "to": f"{d.replace(day=calendar.monthrange(d.year, d.month)[1]):%d.%m.%Y}"})
+
+    nav = {"from": f"{start:%d.%m.%Y}" if start else "", "to": f"{end:%d.%m.%Y}" if start else "", "all": period == "all", "is_now": is_now, "bad": bad,
+           "prev": month_link(start.replace(day=1) - datetime.timedelta(days=1)) if start else "",
+           "next": month_link(end.replace(day=calendar.monthrange(end.year, end.month)[1]) + datetime.timedelta(days=1)) if start and end < month_end else "",
+           "all_url": link(period="all", **{"from": "", "to": ""}), "now_url": link(period="", **{"from": "", "to": ""})}
     return render(request, "core/employees.html", {"rows": rows, "q": q, "branch": branch, "show": show, "period": period, "cols": cols, "sort": sort, "dir": direction, "tiles": tiles, "chips": chips, "nav": nav,
-                                                   "filtered": bool(q or branch or show or period != this), "xlsx": link(format="xlsx")})
+                                                   "filtered": bool(q or branch or show or not is_now), "xlsx": link(format="xlsx")})
 
 
 @login_required

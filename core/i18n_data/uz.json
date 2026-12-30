@@ -708,5 +708,10 @@
 "Следующий месяц": "Keyingi oy",
 "Этот месяц": "Shu oy",
 "За всё время": "Butun davr",
-"Показать": "Ko‘rsatish"
+"Показать": "Ko‘rsatish",
+"Работали на конец периода": "Davr oxirida ishlagan",
+"дд.мм.гггг": "kk.oo.yyyy",
+"Начало периода": "Davr boshi",
+"Конец периода": "Davr oxiri",
+"Дата введена неверно. Пример: 01.12.2026": "Sana noto‘g‘ri kiritildi. Namuna: 01.12.2026"
 }
