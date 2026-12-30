@@ -737,5 +737,13 @@
 "Поиск: фамилия или номер документа": "Qidiruv: familiya yoki hujjat raqami",
 "Подписанный файл": "Imzolangan fayl",
 "Скачать приказ в Word": "Buyruqni Word’da yuklab olish",
-"Поиск: фамилия, номер, должность, филиал": "Qidiruv: familiya, raqam, lavozim, filial"
+"Поиск: фамилия, номер, должность, филиал": "Qidiruv: familiya, raqam, lavozim, filial",
+"Данные сотрудника": "Xodim ma’lumotlari",
+"Уволить и подготовить приказ": "Bo‘shatish va buyruq tayyorlash",
+"Перевести и подготовить приказ": "O‘tkazish va buyruq tayyorlash",
+"По собственному желанию": "O‘z xohishi bilan",
+"По соглашению сторон": "Tomonlar kelishuviga ko‘ra",
+"Не прошёл испытательный срок": "Sinov muddatidan o‘tmadi",
+"Истёк срок трудового договора": "Mehnat shartnomasi muddati tugadi",
+"Выберите из подсказок или впишите своё.": "Tavsiyalardan tanlang yoki o‘zingiz yozing."
 }

@@ -171,7 +171,7 @@ class HRDocument(CompanyOwned):
 
     class Kind(models.TextChoices):
         HIRE = "hire", _("Приём на работу")
-        TRANSFER = "transfer", _("Кадровый перевод")
+        TRANSFER = "transfer", _("Ротация")
         DISMISSAL = "dismissal", _("Увольнение")
 
     number = models.CharField(_("Номер"), max_length=20)
@@ -254,6 +254,9 @@ class HRDocument(CompanyOwned):
             # Оклад берётся из штатного расписания, если в документе не указан другой
             if self.salary is None:
                 self.salary, self.salary_cur = unit.salary, "UZS"
+            # У новой должности оклад не задан: при ротации сохраняем прежний, а не обнуляем
+            if self.salary is None and self.kind == self.Kind.TRANSFER:
+                self.salary, self.salary_cur = self.from_salary, self.from_salary_cur
             emp.salary, emp.salary_cur = self.salary, self.salary_cur
         if self.kind == self.Kind.HIRE:
             emp.unit, emp.hired_on, emp.dismissed_on = self.to_unit, self.date, None

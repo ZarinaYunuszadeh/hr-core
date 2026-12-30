@@ -16,6 +16,5 @@ if(!L.length){hint.textContent=T.none;hint.className='uhint bad'}
 var cur=L.filter(function(x){return String(x.id)===sel.value})[0];fill(B,uniq(L.map(function(r){return r.b})),cur?cur.b:'');
 if(cur){fill(D,uniq(L.filter(function(r){return r.b===cur.b}).map(function(r){return r.d})),cur.d);}
 sync();B.addEventListener('change',function(){D.value='';P.value='';sel.value='';sync()});D.addEventListener('change',function(){P.value='';sel.value='';sync()});P.addEventListener('change',done);
-var sal=document.getElementById('id_salary');if(sal){if(sal.value){sal.dataset.touched='1';sal.value=grp(sal.value)}sal.addEventListener('input',function(){sal.dataset.touched=sal.value?'1':'';var e=sal.selectionEnd,l=sal.value.length;sal.value=grp(sal.value);var p=Math.max(0,e+sal.value.length-l);sal.setSelectionRange(p,p)})}
-document.querySelectorAll('.edate').forEach(function(i){i.addEventListener('input',function(){var d=i.value.replace(/\D/g,'').slice(0,8),o=d.slice(0,2);if(d.length>2)o+='.'+d.slice(2,4);if(d.length>4)o+='.'+d.slice(4);i.value=o})});
+var sal=document.getElementById('id_salary');if(sal){if(sal.value)sal.dataset.touched='1';sal.addEventListener('input',function(){sal.dataset.touched=sal.value?'1':''})}
 })();</script>

@@ -19,5 +19,5 @@
 <td>{% if d.br_was %}<span class="ebr was">{{ d.br_was }}</span> <span class="mut">→</span> {% endif %}{% if d.br %}<span class="ebr">{{ d.br }}</span>{% else %}—{% endif %}</td>
 <td class="nw">{% if request.user.sees_whole_company %}<a class="btn sm" href="{% url 'document_order' d.pk %}" title="{% t "Скачать приказ в Word" %}">Word</a>{% else %}<a class="btn sm" href="{% url 'document_print' d.pk 'order' %}" target="_blank" rel="noopener">{% t "Печать" %}</a>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="7" class="c mut" style="padding:34px">{% t "Документов с такими условиями нет." %}</td></tr>{% endfor %}</tbody></table></div>
-<script>document.querySelectorAll('.edate').forEach(function(i){i.addEventListener('input',function(){var d=i.value.replace(/\D/g,'').slice(0,8),o=d.slice(0,2);if(d.length>2)o+='.'+d.slice(2,4);if(d.length>4)o+='.'+d.slice(4);i.value=o});i.addEventListener('focus',function(){i.select()})});</script>
+
 {% endblock %}

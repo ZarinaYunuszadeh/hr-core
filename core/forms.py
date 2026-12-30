@@ -6,6 +6,34 @@ from .i18n import t_lazy as _
 from .models import StaffUnit
 
 
+DATE_FORMATS = ["%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y"]
+
+
+def typed_date(label, **kw):
+    """Дата, которую набирают руками: 05.01.2027. Точки ставятся сами (скрипт в base.html)."""
+    return forms.DateField(label=label, input_formats=DATE_FORMATS, widget=forms.DateInput(format="%d.%m.%Y", attrs={"class": "edate", "placeholder": _("дд.мм.гггг"), "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"}), **kw)
+
+
+class MoneyField(forms.CharField):
+    """Сумма с пробелами между разрядами: «2 200 000» → 2200000."""
+    def __init__(self, **kw):
+        kw.setdefault("max_length", 20)
+        kw.setdefault("widget", forms.TextInput(attrs={"inputmode": "numeric", "class": "emoney", "autocomplete": "off", "placeholder": "0"}))
+        super().__init__(**kw)
+        self.validators = []  # длину проверять нечем: после разбора это число
+
+    def to_python(self, value):
+        raw = "".join(str(value or "").split())
+        if not raw:
+            return None
+        if not raw.isdigit() or int(raw) > 10**11:
+            raise forms.ValidationError(_("Впишите сумму цифрами, например 2 200 000."))
+        return int(raw)
+
+    def prepare_value(self, value):
+        return f"{value:,}".replace(",", " ") if isinstance(value, int) else value
+
+
 class UnitChoice(forms.ModelChoiceField):
     def label_from_instance(self, u):
         return f"{u.branch} — {u.position} ({_('вакантно')}: {u.vacant})"
@@ -68,19 +96,10 @@ class HireForm(PersonChecks, forms.Form):
     address = forms.CharField(label=_("Адрес проживания"), max_length=300, required=False)
     photo = forms.FileField(label=_("Фото (JPG или PNG, до 2 МБ)"), required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}))
     unit = UnitChoice(label=_("Должность (штатная единица)"), queryset=StaffUnit.objects.none())
-    date = forms.DateField(label=_("Дата приёма"), initial=timezone.localdate, input_formats=["%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y"],
-                           widget=forms.DateInput(format="%d.%m.%Y", attrs={"class": "edate", "placeholder": _("дд.мм.гггг"), "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"}))
+    date = typed_date(_("Дата приёма"), initial=timezone.localdate)
     probation = forms.ChoiceField(label=_("Испытательный срок"), choices=[("3d", _("3 дня")), ("0", _("Без испытания"))], initial="3d")
-    salary = forms.CharField(label=_("Оклад в месяц"), required=False, max_length=20, widget=forms.TextInput(attrs={"inputmode": "numeric", "class": "emoney", "autocomplete": "off", "placeholder": "0"}))
+    salary = MoneyField(label=_("Оклад в месяц"), required=False)
     salary_cur = forms.ChoiceField(label=_("Валюта"), choices=[("UZS", "so‘m"), ("USD", "$")], initial="UZS", required=False)
-
-    def clean_salary(self):
-        raw = "".join((self.cleaned_data.get("salary") or "").split()).replace("\u00a0", "")
-        if not raw:
-            return None
-        if not raw.isdigit() or int(raw) > 10**11:
-            raise forms.ValidationError(_("Впишите сумму цифрами, например 2 200 000."))
-        return int(raw)
 
     def clean_salary_cur(self):
         return self.cleaned_data.get("salary_cur") or "UZS"
@@ -106,7 +125,7 @@ class HireForm(PersonChecks, forms.Form):
 
 class MoveForm(forms.Form):
     unit = UnitChoice(label=_("Новая должность (штатная единица)"), queryset=StaffUnit.objects.none())
-    date = forms.DateField(label=_("Дата перевода"), initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    date = typed_date(_("Дата перевода"), initial=timezone.localdate)
     reason = forms.CharField(label=_("Причина перевода"), max_length=300, help_text=_("Коротко: почему сотрудник переходит. Попадёт в приказ."))
 
     def __init__(self, *a, units, **kw):
@@ -115,13 +134,13 @@ class MoveForm(forms.Form):
 
 
 class DismissForm(forms.Form):
-    date = forms.DateField(label=_("Дата увольнения"), initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
-    reason = forms.CharField(label=_("Основание"), max_length=300)
+    date = typed_date(_("Дата увольнения"), initial=timezone.localdate)
+    reason = forms.CharField(label=_("Основание"), max_length=300, widget=forms.TextInput(attrs={"list": "reasons", "autocomplete": "off"}), help_text=_("Выберите из подсказок или впишите своё."))
 
 
 class EmployeeForm(PersonChecks, forms.Form):
     phone = forms.CharField(label=_("Телефон"), max_length=30, required=False, widget=forms.TextInput(attrs={"inputmode": "tel", "placeholder": "+998 90 123 45 67"}))
-    birth_date = forms.DateField(label=_("Дата рождения"), required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    birth_date = typed_date(_("Дата рождения"), required=False)
     address = forms.CharField(label=_("Адрес проживания"), max_length=300, required=False)
     photo = forms.FileField(label=_("Фото (JPG или PNG, до 2 МБ)"), required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}))
 
@@ -202,7 +221,7 @@ class EmployeeChoice(forms.ModelChoiceField):
 
 class FillForm(forms.Form):
     employee = EmployeeChoice(label=_("Сотрудник"), queryset=None, required=False, empty_label=_("Без сотрудника (пустой бланк)"))
-    date = forms.DateField(label=_("Дата документа"), initial=timezone.localdate, required=False, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    date = typed_date(_("Дата документа"), initial=timezone.localdate, required=False)
     number = forms.CharField(label=_("Номер документа"), max_length=30, required=False)
 
     def __init__(self, *a, employees, **kw):
@@ -255,7 +274,7 @@ class UnitForm(forms.Form):
     department = forms.CharField(label=_("Подразделение"), max_length=200)
     department_new = forms.CharField(label=_("Название нового подразделения"), max_length=200, required=False)
     units = forms.IntegerField(label=_("Сколько человек на этой должности"), min_value=1, max_value=500, initial=1)
-    salary = forms.IntegerField(label=_("Оклад, сум в месяц"), required=False, min_value=0, max_value=10**11, help_text=_("Один раз задайте здесь: при приёме на эту должность оклад подставится сам."))
+    salary = MoneyField(label=_("Оклад, сум в месяц"), required=False, help_text=_("Один раз задайте здесь: при приёме на эту должность оклад подставится сам."))
     reports_to = forms.CharField(label=_("Кому подчиняется"), max_length=200, required=False)
 
     def __init__(self, *a, company, edit=False, own=None, **kw):

@@ -737,5 +737,13 @@
 "Поиск: фамилия или номер документа": "Search: surname or document number",
 "Подписанный файл": "Signed file",
 "Скачать приказ в Word": "Download the order as Word",
-"Поиск: фамилия, номер, должность, филиал": "Search: surname, number, position, branch"
+"Поиск: фамилия, номер, должность, филиал": "Search: surname, number, position, branch",
+"Данные сотрудника": "Employee details",
+"Уволить и подготовить приказ": "Dismiss and prepare the order",
+"Перевести и подготовить приказ": "Transfer and prepare the order",
+"По собственному желанию": "At own request",
+"По соглашению сторон": "By mutual agreement",
+"Не прошёл испытательный срок": "Did not pass probation",
+"Истёк срок трудового договора": "Employment contract expired",
+"Выберите из подсказок или впишите своё.": "Pick a suggestion or type your own."
 }

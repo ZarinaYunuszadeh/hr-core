@@ -1128,3 +1128,12 @@ class DocumentsJournal(TestCase):
         m = User.objects.create_user("m5", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua2.branch)
         self.client.force_login(m)
         self.assertNotIn("order.docx", get())
+
+    def test_rotation_keeps_salary_when_new_position_has_none(self):
+        a, ua, ua2, hra = make_company("alfa", units=2)
+        self.client.force_login(hra)
+        self.client.post(reverse("hire"), {"last_name": "Dollarova", "first_name": "Lola", "phone": "", "unit": ua.pk, "date": "05.01.2027", "probation": "0", "salary": "500", "salary_cur": "USD"})
+        e = Employee.objects.get(last_name="Dollarova")
+        self.client.post(reverse("move", args=[e.pk]), {"unit": ua2.pk, "date": "10.01.2027", "reason": "Sabab"})
+        e.refresh_from_db()
+        self.assertEqual((e.unit_id, e.salary, e.salary_cur), (ua2.pk, 500, "USD"))

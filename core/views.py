@@ -282,7 +282,7 @@ def employee_edit(request, pk):
         AuditLog.objects.create(company=e.company, user=u, action="edit", target=e.full_name, details=_("Изменены личные данные"))
         messages.success(request, _("Записано"))
         return redirect("employee", pk=e.pk)
-    return render(request, "core/form.html", {"form": form, "title": f"{e.full_name} ({_('Сотрудник')})", "ok": _("Записать и закрыть"), "back": e.pk, "multipart": True})
+    return render(request, "core/form.html", {"form": form, "title": _("Данные сотрудника"), "sub": e.full_name, "ok": _("Записать"), "back": e.pk, "multipart": True})
 
 
 @login_required
@@ -1285,7 +1285,7 @@ def move(request, pk):
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "places": _unit_options(scope.units_for(u).exclude(pk=e.unit_id or 0), request.POST.get("unit")), "title": _("Ротация: перевод сотрудника"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
+    return render(request, "core/form.html", {"form": form, "places": _unit_options(scope.units_for(u).exclude(pk=e.unit_id or 0), request.POST.get("unit")), "title": _("Ротация: перевод сотрудника"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Перевести и подготовить приказ"), "back": e.pk})
 
 
 @login_required
@@ -1302,4 +1302,5 @@ def dismiss(request, pk):
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Увольнение (создание)"), "sub": e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
+    return render(request, "core/form.html", {"form": form, "title": _("Увольнение"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Уволить и подготовить приказ"), "back": e.pk,
+                                              "reasons": [_("По собственному желанию"), _("По соглашению сторон"), _("Не прошёл испытательный срок"), _("Истёк срок трудового договора")]})

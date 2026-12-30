@@ -1,7 +1,23 @@
 {% load hrl %}<!doctype html><html lang="{{ LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ d.number }}</title>
-<style>body{font:14px/1.6 "Times New Roman",serif;color:#000;max-width:720px;margin:24px auto;padding:0 24px}h1{font-size:17px;text-align:center;margin:26px 0 2px}.c{text-align:center}.r{margin-left:55%}.sig{margin-top:44px;display:flex;justify-content:space-between;gap:20px}.bar{font:13px Arial;background:#FBED9E;padding:8px 12px;margin:-24px -24px 24px;display:flex;gap:8px;align-items:center}.bar button{min-height:28px;padding:0 12px;border:1px solid #C9A300;background:#FFDB4D;font-weight:bold;border-radius:3px;cursor:pointer}@media print{.bar{display:none}body{margin:0 auto}}</style></head><body>
+<style>body{font:14px/1.6 "Times New Roman",serif;color:#000;max-width:720px;margin:24px auto;padding:0 24px}h1{font-size:17px;text-align:center;margin:26px 0 2px}.c{text-align:center}.r{margin-left:55%}.sig{margin-top:44px;display:flex;justify-content:space-between;gap:20px}.bar{font:13px Arial,sans-serif;background:#DDF6F7;color:#0C3A41;padding:10px 14px;margin:-24px -24px 24px;display:flex;gap:10px;align-items:center;border-radius:0 0 12px 12px}.bar button{min-height:30px;padding:0 14px;border:0;background:#0E9AA7;color:#fff;font-weight:600;border-radius:8px;cursor:pointer}@media print{.bar{display:none}body{margin:0 auto}}</style></head><body>
 <div class="bar"><button onclick="window.print()">{% t "Печать" %}</button><span>{% t "Типовая форма. Сверьте текст с вашим юристом." %}</span></div>
-{% if kind == "order" %}
+{% if LANGUAGE_CODE == "uz" %}{% if kind == "order" %}
+<p class="c">{{ d.company.name }}</p>
+<h1>BUYRUQ № {{ d.number }}</h1>
+<p class="c">{{ d.date|date:"d.m.Y" }}</p>
+{% if d.kind == "hire" %}<p><b>Ishga qabul qilish to‘g‘risida</b></p><p>1. {{ e.full_name }} {{ d.date|date:"d.m.Y" }} dan boshlab «{{ d.to_unit.position }}» lavozimiga ({{ d.to_unit.branch }}, {{ d.to_unit.department }}) ishga qabul qilinsin. Sinov muddati: {% if d.probation_days %}{{ d.probation_days }} kun{% elif d.probation_months %}{{ d.probation_months }} oy{% else %}sinovsiz{% endif %}.</p><p>Asos: xodimning arizasi va mehnat shartnomasi.</p>
+{% elif d.kind == "transfer" %}<p><b>Xodimni boshqa ishga o‘tkazish to‘g‘risida</b></p><p>1. {{ e.full_name }} o‘z roziligi bilan {{ d.date|date:"d.m.Y" }} dan boshlab{% if d.from_unit %} «{{ d.from_unit.position }}» lavozimidan ({{ d.from_unit.branch }}){% endif %} «{{ d.to_unit.position }}» lavozimiga ({{ d.to_unit.branch }}) o‘tkazilsin.</p><p>Sabab: {{ d.reason|default:"________________" }}.</p>
+{% else %}<p><b>Mehnat shartnomasini bekor qilish to‘g‘risida</b></p><p>1. {{ e.full_name }}{% if d.from_unit %} («{{ d.from_unit.position }}», {{ d.from_unit.branch }}){% endif %} bilan tuzilgan mehnat shartnomasi bekor qilinsin. Oxirgi ish kuni: {{ d.date|date:"d.m.Y" }}.</p><p>Asos: {{ d.reason|default:"________________" }}.</p>{% endif %}
+<div class="sig"><span>Rahbar: ____________________ {{ d.company.signer_name }}</span><span>Tanishdim: ____________________</span></div>
+{% else %}
+<p class="r">{{ d.company.name }} rahbariga<br>{{ e.full_name }} tomonidan</p>
+<h1>ARIZA</h1>
+{% if d.kind == "hire" %}<p>Meni {{ d.date|date:"d.m.Y" }} dan boshlab «{{ d.to_unit.position }}» lavozimiga ({{ d.to_unit.branch }}) ishga qabul qilishingizni so‘rayman.</p>
+{% elif d.kind == "transfer" %}<p>Meni {{ d.date|date:"d.m.Y" }} dan boshlab «{{ d.to_unit.position }}» lavozimiga ({{ d.to_unit.branch }}) o‘tkazishingizni so‘rayman.</p>
+{% else %}<p>Men bilan tuzilgan mehnat shartnomasini bekor qilishingizni so‘rayman. Oxirgi ish kuni: {{ d.date|date:"d.m.Y" }}. Asos: {{ d.reason|default:"________________" }}.</p>{% endif %}
+<div class="sig"><span>Sana: ____________________</span><span>Imzo: ____________________</span></div>
+{% endif %}
+{% else %}{% if kind == "order" %}
 <p class="c">{{ d.company.name }}</p>
 <h1>{% t "ПРИКАЗ №" %} {{ d.number }}</h1>
 <p class="c">{% if d.kind == "hire" %}{% t "о приёме на работу" %}{% elif d.kind == "transfer" %}{% t "о переводе на другую работу" %}{% else %}{% t "о прекращении трудового договора" %}{% endif %}</p>
@@ -19,4 +35,4 @@
 {% else %}<p>{% t "Прошу прекратить трудовой договор со мной. Последний рабочий день:" %} {{ d.date|date:"d.m.Y" }}{% t ". Основание:" %} {{ d.reason|default:"________________" }}.</p>{% endif %}
 <div class="sig"><span>{% t "Дата ____________________" %}</span><span>{% t "Подпись ____________________" %}</span></div>
 {% endif %}
-</body></html>
+{% endif %}</body></html>
