@@ -1,0 +1,8 @@
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{% t "Поздравление с днём рождения" %}</h1><p class="sub">{% t "Один текст на всю компанию. Имя сотрудника программа подставит сама." %}</p>
+<form method="post" class="oset gen">{% csrf_token %}<section class="ocard">
+<div class="orow" style="border-top:0;grid-template-columns:1fr"><textarea name="text" rows="5" maxlength="600" aria-label="{% t "Текст поздравления" %}">{{ text }}</textarea>
+<div class="fhelp" style="grid-column:1;margin-top:0">{% t "Поля:" %} <code>{Ism}</code> <code>{F.I.Sh.}</code> <code>{Kompaniya}</code></div></div>
+<div class="gprev"><span class="mut">{% t "Так увидит сотрудник:" %}</span><p>{{ sample }}</p></div></section>
+<div class="ac"><button class="btn p">{% t "Записать" %}</button>{% if own %}<button class="btn" name="reset" value="1">{% t "Вернуть текст по умолчанию" %}</button>{% endif %}<a class="btn" href="{% url 'home' %}">{% t "← На главную" %}</a></div></form>
+{% endblock %}

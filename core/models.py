@@ -17,6 +17,7 @@ class Company(models.Model):
     brand_color = models.CharField(_("Цвет бренда"), max_length=7, default="#1F3A5F")
     default_language = models.CharField(max_length=5, default="ru")
     signer_name = models.CharField(_("Руководитель (подписывает приказы)"), max_length=200, blank=True)
+    birthday_text = models.TextField(blank=True)  # свой текст поздравления; пусто = текст по умолчанию
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

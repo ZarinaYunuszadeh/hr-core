@@ -70,6 +70,25 @@ def _finish_probation(company):
             e.save(update_fields=["status"])
 
 
+def _greeting_default():
+    return _("Уважаемая(ый) {Ism}! Коллектив {Kompaniya} от всей души поздравляет вас с днём рождения. Желаем здоровья, счастья и успехов в работе!")
+
+
+@login_required
+def greeting(request):
+    """Текст поздравления с днём рождения: один на компанию, с полями {Ism}, {F.I.Sh.}, {Kompaniya}."""
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    if request.method == "POST":
+        company.birthday_text = "" if request.POST.get("reset") else request.POST.get("text", "").strip()[:600]
+        company.save(update_fields=["birthday_text"])
+        messages.success(request, _("Записано"))
+        return redirect("greeting")
+    text = company.birthday_text or _greeting_default()
+    return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
+
+
 @login_required
 def home(request):
     from datetime import date, timedelta
@@ -106,23 +125,63 @@ def home(request):
     for start, end in reversed(ends):
         labels.append(_(MONTHS[start.month - 1]))
         values.append(sum(1 for e in all_emps if e.hired_on and e.hired_on <= end and (not e.dismissed_on or e.dismissed_on > end)))
+    # Дни рождения: сегодня и в ближайшие две недели (29 февраля в невисокосный год отмечаем 28-го)
+    def next_birthday(b):
+        for y in (today.year, today.year + 1):
+            try:
+                d = b.replace(year=y)
+            except ValueError:
+                d = b.replace(year=y, day=28)
+            if d >= today:
+                return d
+    soon = sorted(((next_birthday(e.birth_date), e) for e in emps if e.birth_date), key=lambda x: (x[0], x[1].last_name))
+    company = scope.company_of(u)
+    greet = (company.birthday_text or "").strip() or _greeting_default()
+    bdays = []
+    for d, e in soon:
+        days = (d - today).days
+        if days > 14:
+            break
+        text = greet.replace("{Ism}", e.first_name).replace("{F.I.Sh.}", e.full_name).replace("{Kompaniya}", company.name)
+        bdays.append({"e": e, "date": d, "days": days, "today": days == 0, "text": text, "initials": ((e.last_name[:1] + e.first_name[:1]) or "?").upper(), "tone": e.pk % 5,
+                      "phone": "".join(ch for ch in e.phone if ch.isdigit() or ch == "+") if e.phone and len(e.phone.strip()) > 6 else ""})
+    b_today = [b for b in bdays if b["today"]]
+    # Задачи с приоритетом: 1 — срочно, 2 — на этой неделе, 3 — когда будет время
     tasks = []
+    if b_today:
+        tasks.append((1, _("Поздравьте с днём рождения") + f": {len(b_today)}", ", ".join(b["e"].full_name for b in b_today[:3]), "#bday"))
     if probation:
-        tasks.append((_("Испытательный срок") + f": {len(probation)}", _("Проверьте сроки и примите решение"), reverse("employees") + "?status=probation"))
+        tasks.append((1, _("Испытательный срок") + f": {len(probation)}", _("Проверьте сроки и примите решение"), reverse("employees") + "?show=probation"))
+    if u.can_edit_hr and (not company.signer_name or Branch.objects.filter(company=company, employer="").exists()):
+        tasks.append((2, _("Не заполнены реквизиты приказов"), _("Без них в приказах остаются пустые строки"), reverse("doc_settings")))
     if vacant:
-        tasks.append((_("Вакантные штатные единицы") + f": {vacant}", _("Откройте штатное расписание"), reverse("staff")))
+        tasks.append((2, _("Вакантные штатные единицы") + f": {vacant}", _("Откройте штатное расписание"), reverse("staff") + "?vacant=1"))
     if no_phone:
-        tasks.append((_("Карточки без телефона") + f": {no_phone}", _("Заполните личные данные сотрудников"), reverse("employees")))
+        tasks.append((3, _("Карточки без телефона") + f": {no_phone}", _("Заполните личные данные сотрудников"), reverse("employees")))
     if no_birth:
-        tasks.append((_("Карточки без даты рождения") + f": {no_birth}", _("Заполните личные данные сотрудников"), reverse("employees")))
+        tasks.append((3, _("Карточки без даты рождения") + f": {no_birth}", _("Без даты программа не напомнит о дне рождения"), reverse("employees")))
+    tasks.sort(key=lambda t: t[0])
+    levels = {1: _("Срочно"), 2: _("На этой неделе"), 3: _("Когда будет время")}
+    tasks = [{"level": lv, "level_name": levels[lv], "title": t, "sub": sb, "url": url} for lv, t, sb, url in tasks]
+    K = HRDocument.Kind
+    kind_names = {K.HIRE: _("Приём на работу"), K.TRANSFER: _("Ротация"), K.DISMISSAL: _("Увольнение")}
+    recent = list(scope.documents_for(u).select_related("from_unit__position", "from_unit__branch").order_by("-date", "-id")[:6])
+    for d in recent:
+        cur = d.to_unit if d.kind in (K.HIRE, K.TRANSFER) else d.from_unit
+        d.kind_name = kind_names.get(d.kind, d.get_kind_display())
+        d.place = f"{cur.position} · {cur.branch}" if cur else ""
+        d.initials = ((d.employee.last_name[:1] + d.employee.first_name[:1]) or "?").upper()
+        d.tone = d.employee_id % 5
     avg = (values[-1] + values[-2]) / 2 if len(values) > 1 and (values[-1] + values[-2]) else 0
     ctx = {
         "today": today, "total": total, "probation": len(probation), "units": t_units, "vacant": vacant,
         "hired_m": hired_m, "fired_m": fired_m, "fill": round(total / t_units * 100) if t_units else 0,
         "docs_m": scope.documents_for(u).filter(date__gte=m0).count(),
-        "tasks": tasks, "docs": scope.documents_for(u)[:6],
+        "tasks": tasks, "docs": recent, "bdays": bdays, "b_today": b_today, "b_next": bdays[0] if bdays and not b_today else None,
+        "b_later": (soon[0] if soon and not bdays else None), "no_birth": no_birth, "has_birth": bool(soon),
         "by_branch": [(n, c, round(c / mxb * 100)) for n, c in sorted(by_branch.items())],
         "donut": _donut([(_("Работает"), total - len(probation), "#0E9AA7"), (_("Испытательный срок"), len(probation), "#FFB454"), (_("Вакантно"), vacant, "#D5E6E8")]),
+        "donut_urls": [reverse("employees"), reverse("employees") + "?show=probation", reverse("staff") + "?vacant=1"],
         "line": _line(labels, values),
         "turnover": f"{fired_m / avg * 100:.1f}".replace(".", ",") if avg else "0",
     }

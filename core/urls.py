@@ -28,6 +28,7 @@ urlpatterns = [
     path("import/template/", views.import_template, name="import_template"),
     path("import/backup/", views.import_backup, name="import_backup"),
     path("settings/documents/", views.doc_settings, name="doc_settings"),
+    path("settings/greeting/", views.greeting, name="greeting"),
     path("settings/documents/template/<str:kind>/", views.doc_settings_template, name="doc_settings_template"),
     path("documents/<int:pk>/order.docx", views.document_order, name="document_order"),
     path("healthz/", views.healthz, name="healthz"),

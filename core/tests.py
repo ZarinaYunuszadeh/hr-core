@@ -811,7 +811,8 @@ class PositionSalary(TestCase):
         self.assertEqual((e1.salary, e2.salary, e1.documents.first().salary), (2200000, 3000000, 2200000))
         self.client.post(reverse("move", args=[e2.pk]), {"unit": self.ua2.pk, "date": "2026-12-27", "reason": "Filial ehtiyoji"})
         e2.refresh_from_db()
-        self.assertIsNone(e2.salary)
+        # у новой должности оклад не задан: при ротации прежний оклад сохраняется
+        self.assertEqual(e2.salary, 3000000)
         html = self.client.get(reverse("staff")).content.decode()
         for part in ("2 200 000", "11 000 000"):
             self.assertIn(part, html)
@@ -1129,6 +1130,8 @@ class DocumentsJournal(TestCase):
         self.client.force_login(m)
         self.assertNotIn("order.docx", get())
 
+
+class RotationSalary(TestCase):
     def test_rotation_keeps_salary_when_new_position_has_none(self):
         a, ua, ua2, hra = make_company("alfa", units=2)
         self.client.force_login(hra)
@@ -1137,3 +1140,38 @@ class DocumentsJournal(TestCase):
         self.client.post(reverse("move", args=[e.pk]), {"unit": ua2.pk, "date": "10.01.2027", "reason": "Sabab"})
         e.refresh_from_db()
         self.assertEqual((e.unit_id, e.salary, e.salary_cur), (ua2.pk, 500, "USD"))
+
+
+class HomeBirthdays(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.e = hire(self.a, self.ua, self.hra, name="Karimova")
+        self.e2 = hire(self.a, self.ua, self.hra, name="Salimova")
+        self.client.force_login(self.hra)
+
+    def test_today_soon_priorities_and_template(self):
+        import datetime
+        from django.utils import timezone
+        today = timezone.localdate()
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("даты рождения не внесены", html)
+        Employee.objects.filter(pk=self.e.pk).update(birth_date=today.replace(year=1995), phone="+998 90 111 22 33")
+        Employee.objects.filter(pk=self.e2.pk).update(birth_date=(today + datetime.timedelta(days=3)).replace(year=1990))
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("Сегодня день рождения", html)
+        self.assertIn("sms:+998901112233", html)
+        self.assertIn("Alfa", html[html.index("bcopy"):html.index("bcopy") + 400])
+        self.assertIn("Salimova", html)
+        self.assertLess(html.index("Поздравьте с днём рождения"), html.index("Карточки без"))
+        self.assertIn('class="task2 p1"', html)
+        self.client.post(reverse("greeting"), {"text": "Tabrik, {Ism}! {Kompaniya}"})
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("Tabrik, " + self.e.first_name + "! Alfa", html)
+        self.client.post(reverse("greeting"), {"reset": "1"})
+        self.assertEqual(Company.objects.get(pk=self.a.pk).birthday_text, "")
+        b, ub, ub2, hrb = make_company("beta")
+        self.client.force_login(hrb)
+        self.assertNotIn("Karimova", self.client.get(reverse("home")).content.decode())
+        m = User.objects.create_user("m3", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        self.assertEqual(self.client.get(reverse("greeting")).status_code, 403)
