@@ -207,6 +207,7 @@ def staff(request):
         x.occ, x.vac = len(ppl), max(0, x.units - len(ppl))
         x.all_names = ", ".join(f"{e.last_name} {e.first_name}" for e in ppl)
         x.people = ppl
+        x.pct = round(min(x.occ, x.units) / x.units * 100) if x.units else 0
         x.fund = (x.salary or 0) * x.units
         if only_vac and not x.vac:
             continue
@@ -224,7 +225,8 @@ def staff(request):
             t["fund"] += x.fund
     tot = lambda k: sum(g[k] for g in groups)
     for g in groups:
-        g["pct"] = round(g["occ"] / g["units"] * 100) if g["units"] else 0
+        for t in [g] + g["deps"]:
+            t["pct"] = round(t["occ"] / t["units"] * 100) if t["units"] else 0
     pay = u.sees_whole_company
     if request.GET.get("format") == "xlsx":
         from django.utils import timezone
