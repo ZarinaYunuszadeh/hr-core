@@ -724,5 +724,10 @@
 "Принять и подготовить приказ": "Hire and prepare the order",
 "— выберите —": "— choose —",
 "Свободно мест:": "Free places:",
-"Свободных мест нет. Добавьте единицу в штатном расписании.": "No free places. Add a unit in the staffing table."
+"Свободных мест нет. Добавьте единицу в штатном расписании.": "No free places. Add a unit in the staffing table.",
+"Оклад в месяц": "Monthly salary",
+"Валюта": "Currency",
+"Впишите сумму цифрами, например 2 200 000.": "Enter the amount in digits, e.g. 2 200 000.",
+"Все места заняты": "All places are taken",
+"Сначала добавьте единицу в штатном расписании.": "Add a unit in the staffing table first."
 }

@@ -71,7 +71,19 @@ class HireForm(PersonChecks, forms.Form):
     date = forms.DateField(label=_("Дата приёма"), initial=timezone.localdate, input_formats=["%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y"],
                            widget=forms.DateInput(format="%d.%m.%Y", attrs={"class": "edate", "placeholder": _("дд.мм.гггг"), "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"}))
     probation = forms.ChoiceField(label=_("Испытательный срок"), choices=[("3d", _("3 дня")), ("0", _("Без испытания"))], initial="3d")
-    salary = forms.IntegerField(label=_("Оклад, сум в месяц"), required=False, min_value=0, max_value=10**11, help_text=_("Подставляется из штатного расписания по выбранной должности. Меняйте, только если у сотрудника особый оклад."))
+    salary = forms.CharField(label=_("Оклад в месяц"), required=False, max_length=20, widget=forms.TextInput(attrs={"inputmode": "numeric", "class": "emoney", "autocomplete": "off", "placeholder": "0"}))
+    salary_cur = forms.ChoiceField(label=_("Валюта"), choices=[("UZS", "so‘m"), ("USD", "$")], initial="UZS", required=False)
+
+    def clean_salary(self):
+        raw = "".join((self.cleaned_data.get("salary") or "").split()).replace("\u00a0", "")
+        if not raw:
+            return None
+        if not raw.isdigit() or int(raw) > 10**11:
+            raise forms.ValidationError(_("Впишите сумму цифрами, например 2 200 000."))
+        return int(raw)
+
+    def clean_salary_cur(self):
+        return self.cleaned_data.get("salary_cur") or "UZS"
 
     def __init__(self, *a, units, company=None, **kw):
         super().__init__(*a, **kw)

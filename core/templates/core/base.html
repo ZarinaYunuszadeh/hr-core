@@ -200,6 +200,7 @@ table.emp td{vertical-align:middle;padding-top:10px;padding-bottom:10px}table.em
 form.f .upick{flex:1 1 100%}form.f .upick .orow{border:0;padding:0 0 12px;grid-template-columns:230px minmax(0,460px);gap:12px}form.f .upick .orow label{flex:none}form.f .uhint{margin:-6px 0 10px 242px}
 .uphoto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.uphoto .eav{width:44px;height:44px}
 @media(max-width:700px){.ferr,.ocard>.ferr,.uhint{grid-column:1;margin-left:0}}
+.epay{display:flex;gap:8px}.epay .emoney{flex:1 1 auto;font-variant-numeric:tabular-nums;font-weight:500;letter-spacing:.01em}.oset .orow .epay select{flex:0 0 96px;width:96px}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
 <div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">{% include "core/_logo.html" %}HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>

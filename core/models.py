@@ -93,6 +93,16 @@ class Position(CompanyOwned):
         return self.name
 
 
+CURRENCIES = [("UZS", "so‘m"), ("USD", "$")]
+
+
+def pay_text(amount, cur="UZS"):
+    """2200000, UZS → «2 200 000 so‘m»; 500, USD → «500 $»."""
+    if amount in (None, ""):
+        return ""
+    return f"{int(amount):,}".replace(",", " ") + " " + dict(CURRENCIES).get(cur or "UZS", "so‘m")
+
+
 class StaffUnit(CompanyOwned):
     """Shtat jadvali qatori: filial + bo‘lim + lavozim va nechta birlik."""
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="units")
@@ -132,6 +142,7 @@ class Employee(CompanyOwned):
     birth_date = models.DateField(_("Дата рождения"), null=True, blank=True)
     address = models.CharField(_("Адрес проживания"), max_length=300, blank=True)
     salary = models.PositiveBigIntegerField(_("Оклад"), null=True, blank=True)
+    salary_cur = models.CharField(max_length=3, choices=CURRENCIES, default="UZS")
     photo = models.BinaryField(null=True, blank=True)
     photo_type = models.CharField(max_length=20, blank=True)
     unit = models.ForeignKey(StaffUnit, null=True, blank=True, on_delete=models.PROTECT, related_name="employees")
@@ -145,6 +156,10 @@ class Employee(CompanyOwned):
 
     def __str__(self):
         return self.full_name
+
+    @property
+    def salary_text(self):
+        return pay_text(self.salary, self.salary_cur) or "—"
 
     @property
     def full_name(self):
@@ -169,6 +184,8 @@ class HRDocument(CompanyOwned):
     probation_days = models.PositiveSmallIntegerField(default=0)
     salary = models.PositiveBigIntegerField(null=True, blank=True)
     from_salary = models.PositiveBigIntegerField(null=True, blank=True)
+    salary_cur = models.CharField(max_length=3, choices=CURRENCIES, default="UZS")
+    from_salary_cur = models.CharField(max_length=3, choices=CURRENCIES, default="UZS")
     reason = models.CharField(_("Основание"), max_length=300, blank=True)
     posted = models.BooleanField(_("Проведён"), default=False)
     author = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
@@ -180,6 +197,14 @@ class HRDocument(CompanyOwned):
 
     def __str__(self):
         return f"{self.number} · {self.get_kind_display()}"
+
+    @property
+    def salary_text(self):
+        return pay_text(self.salary, self.salary_cur) or "—"
+
+    @property
+    def from_salary_text(self):
+        return pay_text(self.from_salary, self.from_salary_cur) or "—"
 
     @property
     def probation_text(self):
@@ -221,14 +246,15 @@ class HRDocument(CompanyOwned):
         if self.kind == self.Kind.TRANSFER:
             # Прежний оклад запоминаем до изменения: он нужен в приказе о переводе
             self.from_salary = emp.salary if emp.salary is not None else (emp.unit.salary if emp.unit_id else None)
+            self.from_salary_cur = emp.salary_cur if emp.salary is not None else "UZS"
         if self.kind in (self.Kind.HIRE, self.Kind.TRANSFER):
             unit = StaffUnit.objects.select_for_update().get(pk=self.to_unit_id)
             if unit.vacant < 1:
                 raise ValidationError(_("По этой должности нет вакантной штатной единицы."))
             # Оклад берётся из штатного расписания, если в документе не указан другой
             if self.salary is None:
-                self.salary = unit.salary
-            emp.salary = self.salary
+                self.salary, self.salary_cur = unit.salary, "UZS"
+            emp.salary, emp.salary_cur = self.salary, self.salary_cur
         if self.kind == self.Kind.HIRE:
             emp.unit, emp.hired_on, emp.dismissed_on = self.to_unit, self.date, None
             emp.status = Employee.Status.PROBATION if (self.probation_months or self.probation_days) else Employee.Status.ACTIVE

@@ -105,8 +105,9 @@ ORDERS = {
 }
 
 
-def _money(v):
-    return f"{int(v):,}".replace(",", " ") + " so‘m" if v else ""
+def _money(v, cur="UZS"):
+    from .models import pay_text
+    return pay_text(v, cur) if v else ""
 
 
 def _unit(u, prefix=""):
@@ -123,12 +124,12 @@ def order_values(doc):
     if doc.kind == "transfer":
         v.update(_unit(doc.from_unit, "Eski"))
         v.update(_unit(doc.to_unit, "Yangi"))
-        v.update({"Rotatsiya sanasi": _d(doc.date), "Eski oylik": _money(doc.from_salary), "Yangi oylik": _money(doc.salary)})
+        v.update({"Rotatsiya sanasi": _d(doc.date), "Eski oylik": _money(doc.from_salary, doc.from_salary_cur), "Yangi oylik": _money(doc.salary, doc.salary_cur)})
         v["Eski YaTT"], v["Yangi YaTT"] = v["Eski ish beruvchi"], v["Yangi ish beruvchi"]
     elif doc.kind == "hire":
         v.update(_unit(doc.to_unit))
         probation = f"{doc.probation_days} kun" if doc.probation_days else (f"{doc.probation_months} oy" if doc.probation_months else "sinovsiz")
-        v.update({"Ish boshlash sanasi": _d(doc.date), "Oylik": _money(doc.salary), "Sinov muddati": probation})
+        v.update({"Ish boshlash sanasi": _d(doc.date), "Oylik": _money(doc.salary, doc.salary_cur), "Sinov muddati": probation})
     else:
         v.update(_unit(doc.from_unit))
         v["Oxirgi ish kuni"] = _d(doc.date)

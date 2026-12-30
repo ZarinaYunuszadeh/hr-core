@@ -25,10 +25,11 @@ PLANNED = {
 
 
 def _post(request, doc):
+    # Откатываем только сам документ (точка сохранения), чтобы страницу с ошибкой можно было показать дальше
     try:
-        doc.post()
+        with transaction.atomic():
+            doc.post()
     except ValidationError as e:
-        transaction.set_rollback(True)
         return "; ".join(e.messages)
     messages.success(request, _("Документ %(n)s проведён") % {"n": doc.number})
     return None
@@ -1059,10 +1060,11 @@ def candidate_accept(request, pk):
     form = HireForm(request.POST or None, request.FILES or None, units=units, company=c.company, initial={"last_name": parts[0] if parts else "", "first_name": parts[1] if len(parts) > 1 else "", "middle_name": " ".join(parts[2:]), "phone": c.phone or "+998 ", "unit": pref})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
+        sid = transaction.savepoint()
         no = f"Т-{Employee.objects.filter(company=c.company).count() + 1:04d}"
         e = Employee.objects.create(company=c.company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], address=d["address"],
                                     photo=d["photo"].read() if d["photo"] else None, photo_type=d["photo"].photo_type if d["photo"] else "", status=Employee.Status.DISMISSED)
-        doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
+        doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], salary_cur=d["salary_cur"] if d["salary"] is not None else "UZS", author=u)
         err = _post(request, doc)
         if not err:
             _save_order(doc, u)
@@ -1070,8 +1072,9 @@ def candidate_accept(request, pk):
             c.save(update_fields=["employee", "stage", "updated_at"])
             CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=_("Оформлен приём на работу: %(n)s") % {"n": doc.number})
             return redirect("employee", pk=e.pk)
+        transaction.savepoint_rollback(sid)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу из кандидата"), "sub": c.full_name, "ok": _("Провести и закрыть"), "back_url": reverse("candidate", args=[c.pk]), "multipart": True, "salaries": {str(x.pk): x.salary for x in units if x.salary}})
+    return render(request, "core/form.html", {"form": form, "places": _unit_options(units, request.POST.get("unit") or (pref.pk if pref else None)), "title": _("Приём на работу из кандидата"), "sub": c.full_name, "ok": _("Провести и закрыть"), "back_url": reverse("candidate", args=[c.pk]), "multipart": True, "salaries": {str(x.pk): x.salary for x in units if x.salary}})
 
 
 def apply(request, slug):
@@ -1135,15 +1138,14 @@ def icon(request):
 
 
 def _unit_options(units, keep=None):
-    """Места для выбора «филиал → подразделение → должность»: только те, где есть свободная единица."""
+    """Места для выбора «филиал → подразделение → должность». Занятые тоже показываем: иначе филиал «пропадает» из списка."""
     busy = {}
     for uid in Employee.objects.filter(unit__in=units).exclude(status=Employee.Status.DISMISSED).values_list("unit_id", flat=True):
         busy[uid] = busy.get(uid, 0) + 1
     out = []
     for x in units:
         free = max(0, x.units - busy.get(x.pk, 0))
-        if free or str(x.pk) == str(keep or ""):
-            out.append({"id": x.pk, "b": x.branch.name, "d": x.department.name, "p": x.position.name, "free": free, "all": x.units, "pay": x.salary or ""})
+        out.append({"id": x.pk, "b": x.branch.name, "d": x.department.name, "p": x.position.name, "free": free, "all": x.units, "pay": x.salary or ""})
     return sorted(out, key=lambda r: (r["b"], r["d"], r["p"]))
 
 
@@ -1156,14 +1158,16 @@ def hire(request):
     form = HireForm(request.POST or None, request.FILES or None, units=scope.units_for(u), company=company)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
+        sid = transaction.savepoint()
         no = f"Т-{Employee.objects.filter(company=company).count() + 1:04d}"
         e = Employee.objects.create(company=company, personnel_no=no, last_name=d["last_name"], first_name=d["first_name"], middle_name=d["middle_name"], phone=d["phone"], address=d["address"],
                                     photo=d["photo"].read() if d["photo"] else None, photo_type=d["photo"].photo_type if d["photo"] else "", status=Employee.Status.DISMISSED)
-        doc = HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
+        doc = HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], salary_cur=d["salary_cur"] if d["salary"] is not None else "UZS", author=u)
         err = _post(request, doc)
         if not err:
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
+        transaction.savepoint_rollback(sid)
         form.add_error(None, err)
     return render(request, "core/hire.html", {"form": form, "places": _unit_options(scope.units_for(u), request.POST.get("unit"))})
 

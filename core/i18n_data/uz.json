@@ -724,5 +724,10 @@
 "Принять и подготовить приказ": "Qabul qilish va buyruq tayyorlash",
 "— выберите —": "— tanlang —",
 "Свободно мест:": "Bo‘sh o‘rin:",
-"Свободных мест нет. Добавьте единицу в штатном расписании.": "Bo‘sh o‘rin yo‘q. Shtat jadvaliga birlik qo‘shing."
+"Свободных мест нет. Добавьте единицу в штатном расписании.": "Bo‘sh o‘rin yo‘q. Shtat jadvaliga birlik qo‘shing.",
+"Оклад в месяц": "Oylik maosh",
+"Валюта": "Valyuta",
+"Впишите сумму цифрами, например 2 200 000.": "Summani raqam bilan yozing, masalan 2 200 000.",
+"Все места заняты": "Hamma o‘rin band",
+"Сначала добавьте единицу в штатном расписании.": "Avval shtat jadvaliga birlik qo‘shing."
 }
