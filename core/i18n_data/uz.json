@@ -614,5 +614,7 @@
 "Скачайте структуру и работающих сотрудников одним файлом. Этот файл можно загрузить обратно: храните свежую копию у себя.": "Tuzilma va ishlayotgan xodimlarni bitta faylda yuklab oling. Bu faylni qayta yuklash mumkin: yangi nusxasini o‘zingizda saqlang.",
 "Скачать копию данных": "Ma’lumotlar nusxasini yuklab olish",
 "В копию не входят уволенные сотрудники, кадровые документы, файлы и кандидаты.": "Nusxaga ishdan ketgan xodimlar, kadr hujjatlari, fayllar va nomzodlar kirmaydi.",
-"Скачана копия структуры и сотрудников": "Tuzilma va xodimlar nusxasi yuklab olindi"
+"Скачана копия структуры и сотрудников": "Tuzilma va xodimlar nusxasi yuklab olindi",
+"Раскрыть все": "Hammasini ochish",
+"Свернуть все": "Hammasini yopish"
 }
