@@ -136,7 +136,8 @@ LOGOUT_REDIRECT_URL = 'login'
 
 # --- server sozlamalari ---
 if os.environ.get("DATABASE_URL"):
-    DATABASES["default"] = dj_database_url.config(conn_max_age=600)
+    # conn_health_checks: после перезапуска базы соединение проверяется и открывается заново, без ошибки для пользователя
+    DATABASES["default"] = dj_database_url.config(conn_max_age=600, conn_health_checks=True)
 STATIC_ROOT = BASE_DIR / "staticfiles"
 RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if RENDER_HOST:
@@ -147,5 +148,16 @@ if not DEBUG:
         raise RuntimeError("SECRET_KEY muhit o‘zgaruvchisi berilmagan")
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
     SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
+
+# Xatolar server jurnaliga to‘liq yoziladi (DEBUG o‘chiq bo‘lsa ham), shunda nosozlik sababini topish mumkin
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+}

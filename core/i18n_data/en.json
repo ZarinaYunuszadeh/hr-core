@@ -608,5 +608,11 @@
 "➕ Создать новый филиал…": "➕ Create a new branch…",
 "Занято / штат": "Filled / planned",
 "руководитель:": "reports to:",
-"Оклады пока не указаны. Откройте должность кнопкой с карандашом и укажите оклад: фонд посчитается сам.": "Salaries are not set yet. Open a position with the pencil button and enter the salary: the payroll total is calculated automatically."
+"Оклады пока не указаны. Откройте должность кнопкой с карандашом и укажите оклад: фонд посчитается сам.": "Salaries are not set yet. Open a position with the pencil button and enter the salary: the payroll total is calculated automatically.",
+"Скачать в Excel": "Download as Excel",
+"Копия данных": "Data copy",
+"Скачайте структуру и работающих сотрудников одним файлом. Этот файл можно загрузить обратно: храните свежую копию у себя.": "Download the structure and current employees in one file. The file can be loaded back in: keep a fresh copy for yourself.",
+"Скачать копию данных": "Download data copy",
+"В копию не входят уволенные сотрудники, кадровые документы, файлы и кандидаты.": "The copy does not include dismissed employees, HR documents, files or candidates.",
+"Скачана копия структуры и сотрудников": "Structure and employee copy downloaded"
 }

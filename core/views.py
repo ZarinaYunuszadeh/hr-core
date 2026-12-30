@@ -225,6 +225,11 @@ def staff(request):
     for g in groups:
         g["pct"] = round(g["occ"] / g["units"] * 100) if g["units"] else 0
     pay = u.sees_whole_company
+    if request.GET.get("format") == "xlsx":
+        from django.utils import timezone
+        from . import importer
+        today = timezone.localdate()
+        return _serve(importer.staff_bytes(scope.company_of(u).name, groups, None, pay, today), Attachment.TYPES["xlsx"], f"{_('Штатное расписание')} {today:%d.%m.%Y}.xlsx", inline=False)
     return render(request, "core/staff.html", {"groups": groups, "has_pay": pay and any(x.salary for x in units), "branch": branch, "only_vac": only_vac, "branches": Branch.objects.filter(company=scope.company_of(u)),
                                                "t_units": tot("units"), "t_occ": tot("occ"), "t_vac": tot("vac"), "t_fund": tot("fund"), "pay": u.sees_whole_company, "fill": round(tot("occ") / tot("units") * 100) if tot("units") else 0})
 
@@ -663,6 +668,29 @@ def _wipe_initial_load(company):
     StaffUnit.objects.filter(company=company).delete()
     for m in (Position, Department, Branch):
         m.objects.filter(company=company).delete()
+
+
+def healthz(request):
+    """Проверка живости для внешнего наблюдения: приложение отвечает и база доступна."""
+    from django.db import connection
+    try:
+        with connection.cursor() as c:
+            c.execute("SELECT 1")
+    except Exception:
+        return HttpResponse("db", status=503, content_type="text/plain")
+    return HttpResponse("ok", content_type="text/plain")
+
+
+@login_required
+def import_backup(request):
+    """Полная копия структуры и сотрудников: тот же файл, который принимает «Загрузка из Excel»."""
+    from django.utils import timezone
+    from . import importer
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    AuditLog.objects.create(company=company, user=u, action="export", target="Excel", details=_("Скачана копия структуры и сотрудников"))
+    return _serve(importer.export_bytes(company), Attachment.TYPES["xlsx"], f"HR Markaz {company.name} {timezone.localdate():%d.%m.%Y}.xlsx", inline=False)
 
 
 @login_required

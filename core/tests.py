@@ -824,3 +824,61 @@ class PositionSalary(TestCase):
         self.client.force_login(m)
         for url in (reverse("staff"), reverse("employee", args=[e.pk])):
             self.assertNotIn("2 200 000", self.client.get(url).content.decode())
+
+
+class ExportsAndHealth(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.ua.salary = 2000000
+        self.ua.save()
+        hire(self.a, self.ua, self.hra, name="Birinchi")
+        hire(self.a, self.ua, self.hra, name="Ikkinchi")
+        self.client.force_login(self.hra)
+
+    def book(self, r):
+        import io
+        from openpyxl import load_workbook
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("attachment", r["Content-Disposition"])
+        return load_workbook(io.BytesIO(r.content))
+
+    def test_staff_excel_has_rows_formulas_and_respects_roles(self):
+        ws = self.book(self.client.get(reverse("staff") + "?format=xlsx")).active
+        cells = [[c.value for c in row] for row in ws.iter_rows(min_row=4)]
+        flat = [str(v) for row in cells for v in row if v is not None]
+        for part in ("Filial 1", "  Savdo", "    Sotuvchi", "Birinchi A, Ikkinchi A", "2000000", "=G7*D7", "Итого"):
+            self.assertIn(part, flat)
+        self.assertEqual(len(cells[0]), 8)
+        self.assertIn("Скачать в Excel", self.client.get(reverse("staff")).content.decode())
+        ws = self.book(self.client.get(reverse("staff") + "?format=xlsx&vacant=1&branch=%d" % self.ua2.branch_id)).active
+        self.assertNotIn("Filial 1", [c.value for row in ws.iter_rows() for c in row])
+        m = User.objects.create_user("m", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        ws = self.book(self.client.get(reverse("staff") + "?format=xlsx")).active
+        vals = [c.value for row in ws.iter_rows() for c in row]
+        self.assertNotIn(2000000, vals)
+        self.assertNotIn("Filial 2", vals)
+        self.assertEqual(ws.max_column, 6)
+
+    def test_backup_loads_back_into_an_empty_company(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        r = self.client.get(reverse("import_backup"))
+        wb = self.book(r)
+        self.assertEqual([ws.max_row for ws in wb.worksheets[:2]], [3, 3])
+        self.assertTrue(AuditLog.objects.filter(company=self.a, action="export").exists())
+        b = Company.objects.create(name="Beta", slug="beta")
+        hrb = User.objects.create_user("beta_hr", password="x", company=b, role=User.Role.HR)
+        self.client.force_login(hrb)
+        self.assertEqual(self.client.post(reverse("data_import"), {"file": SimpleUploadedFile("b.xlsx", r.content)}).status_code, 302)
+        self.assertEqual((StaffUnit.objects.filter(company=b).count(), Employee.objects.filter(company=b).exclude(status=Employee.Status.DISMISSED).count()), (2, 2))
+        m = User.objects.create_user("m2", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua.branch)
+        self.client.force_login(m)
+        self.assertEqual(self.client.get(reverse("import_backup")).status_code, 403)
+
+    def test_health_and_error_pages(self):
+        self.client.logout()
+        r = self.client.get(reverse("healthz"))
+        self.assertEqual((r.status_code, r.content), (200, b"ok"))
+        r = self.client.get("/yoq-sahifa/")
+        self.assertEqual(r.status_code, 404)
+        self.assertIn("Sahifa topilmadi", r.content.decode())

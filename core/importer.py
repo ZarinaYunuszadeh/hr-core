@@ -17,7 +17,8 @@ HELP = ["Лист «Структура»: одна строка — одна д�
         "Если в файле есть ошибка, программа покажет номер строки и ничего не запишет."]
 
 
-def template_bytes():
+def template_bytes(struct_rows=(), emp_rows=()):
+    """Образец для загрузки. С переданными строками это полная копия данных: её можно загрузить обратно."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
     wb = Workbook()
@@ -27,9 +28,12 @@ def template_bytes():
         for c, h in enumerate(cols, 1):
             cell = ws.cell(1, c, str(_(h)))
             cell.font = Font(name="Arial", bold=True)
-            cell.fill = PatternFill("solid", fgColor="FFDB4D")
+            cell.fill = PatternFill("solid", fgColor="DDF6F7")
             ws.column_dimensions[cell.column_letter].width = 24
         ws.freeze_panes = "A2"
+        for r, row in enumerate(emp_rows if i else struct_rows, 2):
+            for c, v in enumerate(row, 1):
+                ws.cell(r, c, v).font = Font(name="Arial")
     ws = wb.create_sheet(str(_(SHEETS[2]))[:31])
     ws.column_dimensions["A"].width = 110
     for r, line in enumerate(HELP, 1):
@@ -41,6 +45,87 @@ def template_bytes():
 
 def _s(v):
     return " ".join(str(v).split()) if v is not None else ""
+
+
+def export_bytes(company):
+    """Копия структуры и работающих сотрудников в том же виде, что и образец загрузки."""
+    from .models import Employee, StaffUnit
+    d = lambda x: x.strftime("%d.%m.%Y") if x else ""
+    units = StaffUnit.objects.filter(company=company).select_related("branch", "department", "position", "reports_to").order_by("branch__name", "department__name", "position__name")
+    struct = [(u.branch.name, u.department.name, u.position.name, u.units, u.reports_to.name if u.reports_to else "") for u in units]
+    emps = [(e.last_name, e.first_name, e.middle_name, e.phone, d(e.birth_date), e.unit.branch.name, e.unit.department.name, e.unit.position.name, d(e.hired_on))
+            for e in Employee.objects.filter(company=company, unit__isnull=False).exclude(status=Employee.Status.DISMISSED)
+            .select_related("unit__branch", "unit__department", "unit__position").order_by("last_name", "first_name")]
+    return template_bytes(struct, emps)
+
+
+def staff_bytes(company_name, groups, totals, pay, today):
+    """Штатное расписание в Excel: филиал → подразделение → должности, итоги формулами."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    wb = Workbook()
+    ws = wb.active
+    ws.title = str(_("Штатное расписание"))[:31]
+    cols = [_("Должность"), _("Кому подчиняется"), _("Кто работает"), _("Штатных единиц"), _("Занято"), _("Вакантно")] + ([_("Оклад"), _("Фонд в месяц")] if pay else [])
+    n = len(cols)
+    thin = Side(style="thin", color="CFE6E8")
+    box = Border(left=thin, right=thin, top=thin, bottom=thin)
+    f = lambda **k: Font(name="Arial", **k)
+    ws.cell(1, 1, f"{company_name}: {_('Штатное расписание')}").font = f(bold=True, size=14)
+    ws.cell(2, 1, f"{_('на')} {today.strftime('%d.%m.%Y')}").font = f(color="6B8B90")
+    for c, h in enumerate(cols, 1):
+        cell = ws.cell(4, c, str(h))
+        cell.font, cell.fill, cell.border = f(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0E9AA7"), box
+        cell.alignment = Alignment(horizontal="center" if c > 3 else "left", vertical="center", wrap_text=True)
+    for c, w in enumerate([34, 28, 46, 12, 10, 10, 16, 18][:n], 1):
+        ws.column_dimensions[ws.cell(4, c).column_letter].width = w
+    r, branch_rows = 5, []
+
+    def line(row, values, fill=None, bold=False):
+        for c in range(1, n + 1):
+            cell = ws.cell(row, c, values[c - 1] if c <= len(values) else None)
+            cell.font, cell.border = f(bold=bold), box
+            cell.alignment = Alignment(horizontal="right" if c > 3 else "left", vertical="top", wrap_text=c <= 3)
+            if fill:
+                cell.fill = PatternFill("solid", fgColor=fill)
+            if c > 3 and cell.value not in (None, ""):
+                cell.number_format = "#,##0"
+
+    def sums(row, rows):
+        for c in [4, 5, 6] + ([8] if pay else []):
+            L = ws.cell(row, c).column_letter
+            ws.cell(row, c).value = "=" + "+".join(f"{L}{x}" for x in rows) if rows else 0
+            ws.cell(row, c).number_format = "#,##0"
+
+    for g in groups:
+        g_row, dep_rows = r, []
+        line(r, [g["name"]], fill="DDF6F7", bold=True)
+        r += 1
+        for d in g["deps"]:
+            d_row, first = r, r + 1
+            line(r, ["  " + d["name"]], fill="F0FAFA", bold=True)
+            r += 1
+            for u in d["rows"]:
+                vals = ["    " + str(u.position), str(u.reports_to or ""), u.all_names, u.units, u.occ, u.vac]
+                if pay:
+                    vals += [u.salary, None]
+                line(r, vals)
+                if pay:
+                    ws.cell(r, 8).value = f"=G{r}*D{r}" if u.salary else None
+                    ws.cell(r, 8).number_format = "#,##0"
+                r += 1
+            sums(d_row, list(range(first, r)))
+            dep_rows.append(d_row)
+        sums(g_row, dep_rows)
+        branch_rows.append(g_row)
+    line(r, [str(_("Итого"))], fill="DDF6F7", bold=True)
+    sums(r, branch_rows)
+    ws.freeze_panes = "A5"
+    ws.page_setup.orientation, ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = "landscape", 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
 
 
 def _date(v):
