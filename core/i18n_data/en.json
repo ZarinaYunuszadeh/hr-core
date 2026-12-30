@@ -642,5 +642,16 @@
 "Скачать текущий шаблон": "Download current template",
 "Вернуть встроенный шаблон": "Restore built-in template",
 "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл выше.": "To change the template: download it, edit the text in Word, leave the fields in curly braces as they are, and upload the file above.",
-"Приказ (Word)": "Order (Word)"
+"Приказ (Word)": "Order (Word)",
+"Ротация": "Rotation",
+"Ротация: перевод сотрудника": "Rotation: transfer an employee",
+"Перевод сотрудника в другой филиал или на другую должность. Приказ программа готовит сама.": "Move an employee to another branch or position. The program prepares the order itself.",
+"Кого переводим": "Who is moving",
+"— выберите сотрудника —": "— choose an employee —",
+"Продолжить": "Continue",
+"Реквизиты и шаблон приказа": "Details and order template",
+"Проведённые ротации": "Completed rotations",
+"Откуда": "From",
+"Куда": "To",
+"Ротаций пока нет.": "No rotations yet."
 }

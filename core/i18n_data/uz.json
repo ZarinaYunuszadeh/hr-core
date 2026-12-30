@@ -642,5 +642,16 @@
 "Скачать текущий шаблон": "Joriy shablonni yuklab olish",
 "Вернуть встроенный шаблон": "Tayyor shablonga qaytish",
 "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл выше.": "Shablonni o‘zgartirish uchun: uni yuklab oling, matnni Word’da tuzating, jingalak qavsdagi maydonlarga tegmang va faylni yuqoridan yuklang.",
-"Приказ (Word)": "Buyruq (Word)"
+"Приказ (Word)": "Buyruq (Word)",
+"Ротация": "Rotatsiya",
+"Ротация: перевод сотрудника": "Rotatsiya: xodimni boshqa ishga o‘tkazish",
+"Перевод сотрудника в другой филиал или на другую должность. Приказ программа готовит сама.": "Xodimni boshqa filialga yoki boshqa lavozimga o‘tkazish. Buyruqni dastur o‘zi tayyorlaydi.",
+"Кого переводим": "Kimni o‘tkazamiz",
+"— выберите сотрудника —": "— xodimni tanlang —",
+"Продолжить": "Davom etish",
+"Реквизиты и шаблон приказа": "Rekvizitlar va buyruq shabloni",
+"Проведённые ротации": "O‘tkazilgan rotatsiyalar",
+"Откуда": "Qayerdan",
+"Куда": "Qayerga",
+"Ротаций пока нет.": "Hali rotatsiya yo‘q."
 }

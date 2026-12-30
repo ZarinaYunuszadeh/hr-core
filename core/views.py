@@ -513,6 +513,19 @@ def _save_order(doc, user):
 
 
 @login_required
+def rotation(request):
+    """Ротация: выбрать сотрудника и перейти к переводу; ниже журнал проведённых ротаций."""
+    u = request.user
+    scope.require_hr(u)
+    emps = scope.employees_for(u).filter(status=Employee.Status.ACTIVE).exclude(unit=None).select_related("unit__position", "unit__branch").order_by("last_name", "first_name")
+    pk = request.GET.get("employee", "")
+    if pk.isdigit() and emps.filter(pk=pk).exists():
+        return redirect("move", pk=int(pk))
+    rows = _docs_with_counts(u).filter(kind=HRDocument.Kind.TRANSFER).select_related("from_unit__position", "from_unit__branch")[:100]
+    return render(request, "core/rotation.html", {"emps": emps, "rows": rows})
+
+
+@login_required
 def document_order(request, pk):
     """Свежий приказ о переводе из текущих данных и реквизитов (на случай, если реквизиты изменили после проведения)."""
     if not request.user.sees_whole_company:
@@ -1035,7 +1048,7 @@ def move(request, pk):
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Кадровый перевод (создание)"), "sub": e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
+    return render(request, "core/form.html", {"form": form, "title": _("Ротация: перевод сотрудника"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
 
 
 @login_required

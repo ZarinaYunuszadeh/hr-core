@@ -32,6 +32,7 @@ urlpatterns = [
     path("documents/<int:pk>/order.docx", views.document_order, name="document_order"),
     path("healthz/", views.healthz, name="healthz"),
     path("documents/", views.documents, name="documents"),
+    path("rotation/", views.rotation, name="rotation"),
     path("documents/<int:pk>/", views.document, name="document"),
     path("documents/<int:pk>/print/<str:kind>/", views.document_print, name="document_print"),
     path("files/<int:pk>/", views.file_download, name="file"),
