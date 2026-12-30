@@ -1,0 +1,20 @@
+{% load hrl %}{{ places|json_script:"places" }}
+<script>(function(){var sel=document.getElementById('id_unit');if(!sel)return;var L=JSON.parse(document.getElementById('places').textContent);
+var T={b:"{% t "Филиал" %}",d:"{% t "Подразделение" %}",p:"{% t "Должность" %}",pick:"{% t "— выберите —" %}",free:"{% t "Свободно мест:" %}",of:"{% t "из" %}",none:"{% t "Свободных мест нет. Добавьте единицу в штатном расписании." %}"};
+var host=sel.closest('.orow')||sel.closest('p');var box=document.createElement('div');box.className='upick';
+function mk(k){var w=document.createElement('div');w.className='orow';var l=document.createElement('label');l.textContent=T[k];l.htmlFor='up_'+k;var s=document.createElement('select');s.id='up_'+k;w.appendChild(l);w.appendChild(s);box.appendChild(w);return s}
+var B=mk('b'),D=mk('d'),P=mk('p');var hint=document.createElement('div');hint.className='uhint';box.appendChild(hint);
+host.parentNode.insertBefore(box,host);host.style.display='none';
+function uniq(a){return a.filter(function(v,i){return a.indexOf(v)===i})}
+function fill(s,vals,cur,labels){s.innerHTML='';if(vals.length!==1){var o=document.createElement('option');o.value='';o.textContent=T.pick;s.appendChild(o)}vals.forEach(function(v,i){var o=document.createElement('option');o.value=v;o.textContent=labels?labels[i]:v;if(String(v)===String(cur))o.selected=true;s.appendChild(o)});s.disabled=!vals.length}
+function sync(){var b=B.value,rows=L.filter(function(r){return r.b===b});fill(D,uniq(rows.map(function(r){return r.d})),D.value);
+var ps=rows.filter(function(r){return r.d===D.value});fill(P,ps.map(function(r){return r.id}),P.value||sel.value,ps.map(function(r){return r.p}));done()}
+function done(){var r=L.filter(function(x){return String(x.id)===P.value})[0];sel.value=r?r.id:'';hint.textContent=r?T.free+' '+r.free+' '+T.of+' '+r.all:'';
+var s=document.getElementById('id_salary');if(s&&!s.dataset.touched)s.value=r&&r.pay?r.pay:'';}
+if(!L.length){hint.textContent=T.none;hint.className='uhint bad'}
+var cur=L.filter(function(x){return String(x.id)===sel.value})[0];fill(B,uniq(L.map(function(r){return r.b})),cur?cur.b:'');
+if(cur){fill(D,uniq(L.filter(function(r){return r.b===cur.b}).map(function(r){return r.d})),cur.d);}
+sync();B.addEventListener('change',function(){D.value='';P.value='';sel.value='';sync()});D.addEventListener('change',function(){P.value='';sel.value='';sync()});P.addEventListener('change',done);
+var sal=document.getElementById('id_salary');if(sal){if(sal.value)sal.dataset.touched='1';sal.addEventListener('input',function(){sal.dataset.touched='1'})}
+document.querySelectorAll('.edate').forEach(function(i){i.addEventListener('input',function(){var d=i.value.replace(/\D/g,'').slice(0,8),o=d.slice(0,2);if(d.length>2)o+='.'+d.slice(2,4);if(d.length>4)o+='.'+d.slice(4);i.value=o})});
+})();</script>

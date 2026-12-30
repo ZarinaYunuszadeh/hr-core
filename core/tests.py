@@ -802,7 +802,8 @@ class PositionSalary(TestCase):
         self.client.post(reverse("unit_edit", args=[self.ua.pk]), {"position": "Sotuvchi", "branch": "Filial 1", "department": "Savdo", "units": 5, "salary": 2200000, "reports_to": ""})
         self.ua.refresh_from_db()
         self.assertEqual(self.ua.salary, 2200000)
-        self.assertIn('"%d": 2200000' % self.ua.pk, self.client.get(reverse("hire")).content.decode())
+        page = self.client.get(reverse("hire")).content.decode()
+        self.assertIn('"id": %d, "b": "Filial 1", "d": "Savdo", "p": "Sotuvchi", "free": 5, "all": 5, "pay": 2200000' % self.ua.pk, page)
         base = {"first_name": "X", "unit": self.ua.pk, "date": "2026-12-26", "probation": "0"}
         self.client.post(reverse("hire"), {**base, "last_name": "Odatiy"})
         self.client.post(reverse("hire"), {**base, "last_name": "Alohida", "salary": 3000000})
@@ -1043,3 +1044,18 @@ class EmployeeList(TestCase):
         self.assertEqual(_tenure(d(2026, 12, 18), d(2026, 12, 30)), "12 дн.")
         self.assertEqual(_tenure(d(2026, 1, 31), d(2026, 12, 30)), "10 мес.")
         self.assertEqual(_tenure(None, d(2026, 12, 30)), "")
+
+
+class HirePlaces(TestCase):
+    def test_only_free_places_and_typed_date(self):
+        a, ua, ua2, hra = make_company("alfa", units=1)
+        hire(a, ua, hra, name="Karimova")
+        self.client.force_login(hra)
+        page = self.client.get(reverse("hire")).content.decode()
+        self.assertNotIn('"id": %d,' % ua.pk, page)
+        self.assertIn('"id": %d,' % ua2.pk, page)
+        r = self.client.post(reverse("hire"), {"last_name": "Yangiyeva", "first_name": "Lola", "phone": "+998 90 555 44 33", "unit": ua2.pk, "date": "05.01.2027", "probation": "0", "salary": ""})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(str(Employee.objects.get(last_name="Yangiyeva").hired_on), "2027-01-05")
+        move_page = self.client.get(reverse("move", args=[Employee.objects.get(last_name="Karimova").pk])).content.decode()
+        self.assertIn('id="places"', move_page)

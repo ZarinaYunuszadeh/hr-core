@@ -195,6 +195,11 @@ table.emp td{vertical-align:middle;padding-top:10px;padding-bottom:10px}table.em
 .eper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.eperl{color:var(--mut);font-size:13px;margin-right:2px}.eper .edate{width:122px;min-height:36px;padding:0 10px;border-radius:10px;font-weight:500;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.02em}.ebad{color:#B4442B;font-size:13px}
 .epa{display:grid;place-items:center;width:34px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--pd);text-decoration:none;font-size:20px;line-height:1}.epa:hover{border-color:var(--p2);background:var(--foam)}
 @media print{.eper a,.epa{display:none!important}}
+.oset.hire{max-width:760px}.oset .orow select{width:100%}.oset .orow .edate{max-width:150px;text-align:center;font-variant-numeric:tabular-nums}.req{font-style:normal;color:var(--coral)}
+.ferr{grid-column:2;color:#B4442B;font-size:13px}.ocard>.ferr{margin-left:234px}.upick .orow:first-child{border-top:1px solid var(--line)}.uhint{margin:2px 0 0 234px;color:var(--mut);font-size:13px;min-height:18px}.uhint.bad{color:#B4442B}
+form.f .upick{flex:1 1 100%}form.f .upick .orow{border:0;padding:0 0 12px;grid-template-columns:230px minmax(0,460px);gap:12px}form.f .upick .orow label{flex:none}form.f .uhint{margin:-6px 0 10px 242px}
+.uphoto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.uphoto .eav{width:44px;height:44px}
+@media(max-width:700px){.ferr,.ocard>.ferr,.uhint{grid-column:1;margin-left:0}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
 <div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">{% include "core/_logo.html" %}HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>

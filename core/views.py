@@ -1134,6 +1134,19 @@ def icon(request):
     return HttpResponse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FD3DB"/><stop offset="1" stop-color="#0E9AA7"/></linearGradient></defs><rect width="40" height="40" rx="9" fill="url(#g)"/><circle cx="20" cy="15.5" r="4.2" fill="#fff"/><path d="M10.5 27.5c2.200-4.200 5.600-6.200 9.500-6.200s7.300 2 9.500 6.200" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 31.500c3-1.800 6-1.800 9 0s6 1.800 9 0 4.500-1.500 6-.8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/></svg>', content_type="image/svg+xml")
 
 
+def _unit_options(units, keep=None):
+    """Места для выбора «филиал → подразделение → должность»: только те, где есть свободная единица."""
+    busy = {}
+    for uid in Employee.objects.filter(unit__in=units).exclude(status=Employee.Status.DISMISSED).values_list("unit_id", flat=True):
+        busy[uid] = busy.get(uid, 0) + 1
+    out = []
+    for x in units:
+        free = max(0, x.units - busy.get(x.pk, 0))
+        if free or str(x.pk) == str(keep or ""):
+            out.append({"id": x.pk, "b": x.branch.name, "d": x.department.name, "p": x.position.name, "free": free, "all": x.units, "pay": x.salary or ""})
+    return sorted(out, key=lambda r: (r["b"], r["d"], r["p"]))
+
+
 @login_required
 @transaction.atomic
 def hire(request):
@@ -1152,7 +1165,7 @@ def hire(request):
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Приём на работу (создание)"), "ok": _("Провести и закрыть"), "multipart": True, "salaries": {str(x.pk): x.salary for x in scope.units_for(u) if x.salary}})
+    return render(request, "core/hire.html", {"form": form, "places": _unit_options(scope.units_for(u), request.POST.get("unit"))})
 
 
 @login_required
@@ -1169,7 +1182,7 @@ def move(request, pk):
             _save_order(doc, u)
             return redirect("document", pk=doc.pk)
         form.add_error(None, err)
-    return render(request, "core/form.html", {"form": form, "title": _("Ротация: перевод сотрудника"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
+    return render(request, "core/form.html", {"form": form, "places": _unit_options(scope.units_for(u).exclude(pk=e.unit_id or 0), request.POST.get("unit")), "title": _("Ротация: перевод сотрудника"), "sub": f"{e.full_name} · {e.unit.position}, {e.unit.branch}" if e.unit_id else e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
 
 
 @login_required

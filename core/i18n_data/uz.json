@@ -713,5 +713,16 @@
 "дд.мм.гггг": "kk.oo.yyyy",
 "Начало периода": "Davr boshi",
 "Конец периода": "Davr oxiri",
-"Дата введена неверно. Пример: 01.12.2026": "Sana noto‘g‘ri kiritildi. Namuna: 01.12.2026"
+"Дата введена неверно. Пример: 01.12.2026": "Sana noto‘g‘ri kiritildi. Namuna: 01.12.2026",
+"Заполните три блока. После записи программа сама подготовит приказ.": "Uch qismni to‘ldiring. Saqlaganingizdan keyin dastur buyruqni o‘zi tayyorlaydi.",
+"Как в паспорте.": "Pasportdagidek.",
+"Выбрать фото": "Rasm tanlash",
+"JPG или PNG, до 2 МБ": "JPG yoki PNG, 2 MB gacha",
+"Сначала филиал, затем подразделение и должность.": "Avval filial, keyin bo‘lim va lavozim.",
+"Условия": "Shartlar",
+"Оклад подставляется из штатного расписания. Меняйте, только если у сотрудника он свой.": "Oylik shtat jadvalidan o‘zi qo‘yiladi. Faqat xodimning oyligi alohida bo‘lsa o‘zgartiring.",
+"Принять и подготовить приказ": "Qabul qilish va buyruq tayyorlash",
+"— выберите —": "— tanlang —",
+"Свободно мест:": "Bo‘sh o‘rin:",
+"Свободных мест нет. Добавьте единицу в штатном расписании.": "Bo‘sh o‘rin yo‘q. Shtat jadvaliga birlik qo‘shing."
 }

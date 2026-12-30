@@ -713,5 +713,16 @@
 "дд.мм.гггг": "dd.mm.yyyy",
 "Начало периода": "Period start",
 "Конец периода": "Period end",
-"Дата введена неверно. Пример: 01.12.2026": "The date is not valid. Example: 01.12.2026"
+"Дата введена неверно. Пример: 01.12.2026": "The date is not valid. Example: 01.12.2026",
+"Заполните три блока. После записи программа сама подготовит приказ.": "Fill in three blocks. After saving, the program prepares the order itself.",
+"Как в паспорте.": "As in the passport.",
+"Выбрать фото": "Choose photo",
+"JPG или PNG, до 2 МБ": "JPG or PNG, up to 2 MB",
+"Сначала филиал, затем подразделение и должность.": "Branch first, then department and position.",
+"Условия": "Terms",
+"Оклад подставляется из штатного расписания. Меняйте, только если у сотрудника он свой.": "Salary comes from the staffing table. Change it only if this employee’s differs.",
+"Принять и подготовить приказ": "Hire and prepare the order",
+"— выберите —": "— choose —",
+"Свободно мест:": "Free places:",
+"Свободных мест нет. Добавьте единицу в штатном расписании.": "No free places. Add a unit in the staffing table."
 }

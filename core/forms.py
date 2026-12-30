@@ -68,7 +68,8 @@ class HireForm(PersonChecks, forms.Form):
     address = forms.CharField(label=_("Адрес проживания"), max_length=300, required=False)
     photo = forms.FileField(label=_("Фото (JPG или PNG, до 2 МБ)"), required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}))
     unit = UnitChoice(label=_("Должность (штатная единица)"), queryset=StaffUnit.objects.none())
-    date = forms.DateField(label=_("Дата приёма"), initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    date = forms.DateField(label=_("Дата приёма"), initial=timezone.localdate, input_formats=["%d.%m.%Y", "%Y-%m-%d", "%d.%m.%y"],
+                           widget=forms.DateInput(format="%d.%m.%Y", attrs={"class": "edate", "placeholder": _("дд.мм.гггг"), "inputmode": "numeric", "maxlength": "10", "autocomplete": "off"}))
     probation = forms.ChoiceField(label=_("Испытательный срок"), choices=[("3d", _("3 дня")), ("0", _("Без испытания"))], initial="3d")
     salary = forms.IntegerField(label=_("Оклад, сум в месяц"), required=False, min_value=0, max_value=10**11, help_text=_("Подставляется из штатного расписания по выбранной должности. Меняйте, только если у сотрудника особый оклад."))
 
