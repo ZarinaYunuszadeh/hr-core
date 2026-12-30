@@ -1,0 +1,5 @@
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{{ title }}</h1><p class="sub">{{ sub }}</p>
+<form method="get" class="f"><p><label for="pk_emp">{{ label }}:</label> <select name="employee" id="pk_emp" required><option value="">{% t "— выберите сотрудника —" %}</option>{% for e in emps %}<option value="{{ e.pk }}">{{ e.full_name }}{% if e.unit %} · {{ e.unit.position }}, {{ e.unit.branch }}{% endif %}</option>{% endfor %}</select></p>
+<div class="ac"><button class="btn p">{% t "Продолжить" %}</button><a class="btn" href="{% url 'documents' %}">{% t "← К журналу" %}</a></div></form>
+{% endblock %}

@@ -923,6 +923,11 @@ class RotationOrder(TestCase):
         self.assertIn(doc.number, page)
         self.assertIn(reverse("rotation"), self.client.get(reverse("employees")).content.decode())
         self.assertRedirects(self.client.get(reverse("rotation"), {"employee": self.e.pk}), reverse("move", args=[self.e.pk]))
+        journal = self.client.get(reverse("documents")).content.decode()
+        for name in ("hire", "rotation", "dismiss_pick"):
+            self.assertIn(f'href="{reverse(name)}"', journal)
+        self.assertIn("Karimova", self.client.get(reverse("dismiss_pick")).content.decode())
+        self.assertRedirects(self.client.get(reverse("dismiss_pick"), {"employee": self.e.pk}), reverse("dismiss", args=[self.e.pk]))
         hire_doc = HRDocument.objects.get(kind="hire")
         self.assertEqual(self.client.get(reverse("document_order", args=[hire_doc.pk])).status_code, 404)
 

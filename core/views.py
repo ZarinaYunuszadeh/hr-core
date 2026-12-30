@@ -526,6 +526,18 @@ def rotation(request):
 
 
 @login_required
+def dismiss_pick(request):
+    """Увольнение из журнала документов: сначала выбрать сотрудника."""
+    u = request.user
+    scope.require_hr(u)
+    emps = scope.employees_for(u).filter(status=Employee.Status.ACTIVE).select_related("unit__position", "unit__branch").order_by("last_name", "first_name")
+    pk = request.GET.get("employee", "")
+    if pk.isdigit() and emps.filter(pk=pk).exists():
+        return redirect("dismiss", pk=int(pk))
+    return render(request, "core/pick.html", {"emps": emps, "title": _("Увольнение"), "sub": _("Выберите сотрудника, затем заполните документ."), "label": _("Кого увольняем")})
+
+
+@login_required
 def document_order(request, pk):
     """Свежий приказ о переводе из текущих данных и реквизитов (на случай, если реквизиты изменили после проведения)."""
     if not request.user.sees_whole_company:

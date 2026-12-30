@@ -653,5 +653,10 @@
 "Проведённые ротации": "Completed rotations",
 "Откуда": "From",
 "Куда": "To",
-"Ротаций пока нет.": "No rotations yet."
+"Ротаций пока нет.": "No rotations yet.",
+"новый сотрудник": "new employee",
+"другой филиал или должность": "another branch or position",
+"прекращение работы": "end of employment",
+"Выберите сотрудника, затем заполните документ.": "Choose an employee, then fill in the document.",
+"Кого увольняем": "Who is leaving"
 }
