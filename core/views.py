@@ -639,9 +639,12 @@ def documents(request):
         d.kind_name = names.get(d.kind, d.get_kind_display())
         d.initials = ((d.employee.last_name[:1] + d.employee.first_name[:1]) or "?").upper()
         d.tone = (d.employee_id or 0) % 5
-        place = lambda x: f"{x.position}, {x.branch}" if x else ""
-        d.line = place(d.to_unit) if d.kind == K.HIRE else (place(d.from_unit) if d.kind == K.DISMISSAL else "")
-        d.old, d.new = (place(d.from_unit), place(d.to_unit)) if d.kind == K.TRANSFER else ("", "")
+        cur = d.to_unit if d.kind in (K.HIRE, K.TRANSFER) else d.from_unit
+        was = d.from_unit if d.kind == K.TRANSFER else None
+        d.pos, d.br = (cur.position.name, cur.branch.name) if cur else ("", "")
+        # при ротации показываем прежнее значение только там, где оно действительно изменилось
+        d.pos_was = was.position.name if was and was.position_id != cur.position_id else ""
+        d.br_was = was.branch.name if was and was.branch_id != cur.branch_id else ""
     is_month = bool(start) and (start, end) == month
     nav = {"from": f"{start:%d.%m.%Y}" if start else "", "to": f"{end:%d.%m.%Y}" if start else "", "bad": bad, "all": not start, "is_now": is_month,
            "now_url": link(**{"from": f"{month[0]:%d.%m.%Y}", "to": f"{month[1]:%d.%m.%Y}"}), "all_url": link(**{"from": "", "to": ""})}
