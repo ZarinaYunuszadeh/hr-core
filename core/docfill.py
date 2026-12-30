@@ -91,3 +91,40 @@ def fill_docx(data, values):
                 raw = _P.sub(lambda m: _fill_paragraph(m.group(0), values), raw.decode("utf-8")).encode("utf-8")
             dst.writestr(i.filename, raw)
     return out.getvalue()
+
+
+TRANSFER_FIELDS = ["Kompaniya", "Raqam", "Sana", "F.I.Sh.", "Tabel raqami", "Rotatsiya sanasi", "Eski filial", "Yangi filial", "Eski ish beruvchi", "Yangi ish beruvchi",
+                   "Eski bo‘lim", "Yangi bo‘lim", "Eski lavozim", "Yangi lavozim", "Eski oylik", "Yangi oylik", "Sabab", "Rahbar F.I.Sh."]
+TRANSFER_BUILTIN = "transfer_order_uz.docx"
+
+
+def _money(v):
+    return f"{int(v):,}".replace(",", " ") + " so‘m" if v else ""
+
+
+def transfer_values(doc):
+    """Поля приказа о переводе (ротации). «Eski YaTT» и «Yangi YaTT» оставлены как второе имя поля работодателя."""
+    e, a, b, c = doc.employee, doc.from_unit, doc.to_unit, doc.company
+    v = {"Kompaniya": c.name, "Raqam": doc.number, "Sana": _d(doc.date), "Rotatsiya sanasi": _d(doc.date), "F.I.Sh.": e.full_name, "Tabel raqami": e.personnel_no,
+         "Eski filial": a.branch.name if a else "", "Yangi filial": b.branch.name if b else "",
+         "Eski ish beruvchi": a.branch.employer if a else "", "Yangi ish beruvchi": b.branch.employer if b else "",
+         "Eski bo‘lim": a.department.name if a else "", "Yangi bo‘lim": b.department.name if b else "",
+         "Eski lavozim": a.position.name if a else "", "Yangi lavozim": b.position.name if b else "",
+         "Eski oylik": _money(doc.from_salary), "Yangi oylik": _money(doc.salary), "Sabab": doc.reason, "Rahbar F.I.Sh.": c.signer_name}
+    v["Eski YaTT"], v["Yangi YaTT"] = v["Eski ish beruvchi"], v["Yangi ish beruvchi"]
+    v["Eski bo'lim"], v["Yangi bo'lim"] = v["Eski bo‘lim"], v["Yangi bo‘lim"]
+    return {k: (str(x).strip() or BLANK) for k, x in v.items()}
+
+
+def transfer_template(company):
+    """Свой шаблон компании, если он загружен, иначе встроенный."""
+    from pathlib import Path
+    from .models import Template
+    t = Template.objects.filter(company=company, code="transfer_order").exclude(filename="").first()
+    if t and t.data:
+        return bytes(t.data), True
+    return (Path(__file__).parent / "doc_templates" / TRANSFER_BUILTIN).read_bytes(), False
+
+
+def transfer_order(doc):
+    return fill_docx(transfer_template(doc.company)[0], transfer_values(doc))

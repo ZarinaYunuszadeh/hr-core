@@ -475,7 +475,7 @@ def _attachments_for(user):
     if user.sees_whole_company:
         return qs
     emps = scope.employees_for(user)
-    return qs.filter(Q(document__employee__in=emps) | Q(employee__in=emps))
+    return qs.filter(Q(document__employee__in=emps) | Q(employee__in=emps)).exclude(hr_only=True)
 
 
 @login_required
@@ -494,6 +494,70 @@ def document(request, pk):
             messages.success(request, _("Файл приложен"))
             return redirect("document", pk=d.pk)
     return render(request, "core/document.html", {"d": d, "files": _attachments_for(u).filter(document=d), "form": form})
+
+
+def _order_name(doc):
+    return f"{_('Приказ')} {doc.number} {doc.employee.last_name}.docx"
+
+
+def _save_order(doc, user):
+    """Приказ о переводе готовится сам при проведении и кладётся во вложения документа."""
+    try:
+        data = docfill.transfer_order(doc)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("transfer order failed for %s", doc.pk)
+        return None
+    return Attachment.objects.create(company=doc.company, document=doc, employee=doc.employee, title=_("Приказ о переводе") + f" № {doc.number}", filename=_order_name(doc)[:200],
+                                     content_type=Attachment.TYPES["docx"], size=len(data), data=data, uploaded_by=user, hr_only=True)
+
+
+@login_required
+def document_order(request, pk):
+    """Свежий приказ о переводе из текущих данных и реквизитов (на случай, если реквизиты изменили после проведения)."""
+    if not request.user.sees_whole_company:
+        raise Http404
+    d = get_object_or_404(scope.documents_for(request.user).filter(kind=HRDocument.Kind.TRANSFER), pk=pk)
+    return _serve(docfill.transfer_order(d), Attachment.TYPES["docx"], _order_name(d), inline=False)
+
+
+@login_required
+@transaction.atomic
+def doc_settings(request):
+    from .forms import DocSettingsForm
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    branches = Branch.objects.filter(company=company).order_by("name")
+    form = DocSettingsForm(request.POST or None, request.FILES or None, branches=branches, initial={"signer_name": company.signer_name})
+    if request.method == "POST" and request.POST.get("reset"):
+        Template.objects.filter(company=company, code="transfer_order").delete()
+        messages.success(request, _("Возвращён встроенный шаблон"))
+        return redirect("doc_settings")
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        company.signer_name = d["signer_name"].strip()
+        company.save(update_fields=["signer_name"])
+        for b in form.branches:
+            v = d[f"employer_{b.pk}"].strip()
+            if v != b.employer:
+                b.employer = v
+                b.save(update_fields=["employer"])
+        f = d.get("template")
+        if f:
+            Template.objects.filter(company=company, code="transfer_order").delete()
+            Template.objects.create(company=company, code="transfer_order", title=_("Приказ о переводе (ротация)"), category=Template.Category.ORDER, filename=f.name[:200],
+                                    content_type=Attachment.TYPES["docx"], size=f.size, data=f.read(), uploaded_by=u)
+        AuditLog.objects.create(company=company, user=u, action="settings", target=_("Реквизиты для документов"), details=_("Изменены реквизиты для приказов"))
+        messages.success(request, _("Записано"))
+        return redirect("doc_settings")
+    return render(request, "core/doc_settings.html", {"form": form, "own": docfill.transfer_template(company)[1], "fields": docfill.TRANSFER_FIELDS})
+
+
+@login_required
+def doc_settings_template(request):
+    scope.require_hr(request.user)
+    return _serve(docfill.transfer_template(scope.company_of(request.user))[0], Attachment.TYPES["docx"], "rotatsiya-buyrugi-shablon.docx", inline=False)
 
 
 @login_required
@@ -965,10 +1029,11 @@ def move(request, pk):
     e = get_object_or_404(scope.employees_for(u), pk=pk)
     form = MoveForm(request.POST or None, units=scope.units_for(u).exclude(pk=e.unit_id or 0))
     if request.method == "POST" and form.is_valid():
-        doc = HRDocument(company=e.company, number=HRDocument.next_number(e.company), kind=HRDocument.Kind.TRANSFER, date=form.cleaned_data["date"], employee=e, to_unit=form.cleaned_data["unit"], author=u)
+        doc = HRDocument(company=e.company, number=HRDocument.next_number(e.company), kind=HRDocument.Kind.TRANSFER, date=form.cleaned_data["date"], employee=e, to_unit=form.cleaned_data["unit"], reason=form.cleaned_data["reason"], author=u)
         err = _post(request, doc)
         if not err:
-            return redirect("employee", pk=e.pk)
+            _save_order(doc, u)
+            return redirect("document", pk=doc.pk)
         form.add_error(None, err)
     return render(request, "core/form.html", {"form": form, "title": _("Кадровый перевод (создание)"), "sub": e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})
 

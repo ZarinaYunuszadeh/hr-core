@@ -808,7 +808,7 @@ class PositionSalary(TestCase):
         self.client.post(reverse("hire"), {**base, "last_name": "Alohida", "salary": 3000000})
         e1, e2 = Employee.objects.get(last_name="Odatiy"), Employee.objects.get(last_name="Alohida")
         self.assertEqual((e1.salary, e2.salary, e1.documents.first().salary), (2200000, 3000000, 2200000))
-        self.client.post(reverse("move", args=[e2.pk]), {"unit": self.ua2.pk, "date": "2026-12-27"})
+        self.client.post(reverse("move", args=[e2.pk]), {"unit": self.ua2.pk, "date": "2026-12-27", "reason": "Filial ehtiyoji"})
         e2.refresh_from_db()
         self.assertIsNone(e2.salary)
         html = self.client.get(reverse("staff")).content.decode()
@@ -882,3 +882,68 @@ class ExportsAndHealth(TestCase):
         r = self.client.get("/yoq-sahifa/")
         self.assertEqual(r.status_code, 404)
         self.assertIn("Sahifa topilmadi", r.content.decode())
+
+
+class RotationOrder(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=2)
+        self.ua.salary, self.ua2.salary = 2200000, 2500000
+        self.ua.save(); self.ua2.save()
+        self.e = hire(self.a, self.ua, self.hra, name="Karimova")
+        self.client.force_login(self.hra)
+
+    def text(self, data):
+        import io, re, zipfile
+        xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
+        return re.sub(r"<[^>]+>", " ", xml)
+
+    def test_settings_then_transfer_makes_filled_order(self):
+        b1, b2 = self.ua.branch, self.ua2.branch
+        r = self.client.post(reverse("doc_settings"), {"signer_name": "Kamolov Sh.", f"employer_{b1.pk}": "YaTT Birinchi", f"employer_{b2.pk}": "YaTT Ikkinchi"})
+        self.assertEqual(r.status_code, 302)
+        b1.refresh_from_db()
+        self.assertEqual((b1.employer, Company.objects.get(pk=self.a.pk).signer_name), ("YaTT Birinchi", "Kamolov Sh."))
+        self.assertIn("обязательное", self.client.post(reverse("move", args=[self.e.pk]), {"unit": self.ua2.pk, "date": "2026-12-30"}).content.decode().lower())
+        r = self.client.post(reverse("move", args=[self.e.pk]), {"unit": self.ua2.pk, "date": "2026-12-30", "reason": "Filial ehtiyoji"})
+        doc = HRDocument.objects.get(kind="transfer")
+        self.assertRedirects(r, reverse("document", args=[doc.pk]))
+        self.assertEqual((doc.from_salary, doc.salary, doc.reason), (2200000, 2500000, "Filial ehtiyoji"))
+        att = doc.attachments.get()
+        self.assertTrue(att.filename.endswith(".docx"))
+        t = self.text(bytes(att.data))
+        for part in ("Alfa", doc.number, "30.12.2026", "Karimova A", "Filial 1", "Filial 2", "YaTT Birinchi", "YaTT Ikkinchi", "Sotuvchi", "2 200 000 so‘m", "2 500 000 so‘m", "Filial ehtiyoji", "Kamolov Sh."):
+            self.assertIn(part, t)
+        self.assertNotIn("{", t)
+        html = self.client.get(reverse("document", args=[doc.pk])).content.decode()
+        self.assertIn(reverse("document_order", args=[doc.pk]), html)
+        r = self.client.get(reverse("document_order", args=[doc.pk]))
+        self.assertIn("Karimova A", self.text(r.content))
+        hire_doc = HRDocument.objects.get(kind="hire")
+        self.assertEqual(self.client.get(reverse("document_order", args=[hire_doc.pk])).status_code, 404)
+
+    def test_empty_details_leave_lines_and_own_template_is_used_and_isolated(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from . import docfill
+        self.client.post(reverse("move", args=[self.e.pk]), {"unit": self.ua2.pk, "date": "2026-12-30", "reason": "Sabab"})
+        doc = HRDocument.objects.get(kind="transfer")
+        self.assertIn(docfill.BLANK, self.text(bytes(doc.attachments.get().data)))
+        own = docfill.fill_docx(docfill.transfer_template(self.a)[0], {"Kompaniya": "OWN {Kompaniya}"})
+        self.assertEqual(self.client.post(reverse("doc_settings"), {"signer_name": "", "template": SimpleUploadedFile("my.docx", own)}).status_code, 302)
+        self.assertIn("OWN Alfa", self.text(self.client.get(reverse("document_order", args=[doc.pk])).content))
+        self.assertIn("DOCX", self.client.post(reverse("doc_settings"), {"template": SimpleUploadedFile("my.pdf", b"x")}).content.decode())
+        b, ub, ub2, hrb = make_company("beta")
+        self.client.force_login(hrb)
+        self.assertEqual(self.client.get(reverse("document_order", args=[doc.pk])).status_code, 404)
+        self.assertNotIn("OWN", self.text(self.client.get(reverse("doc_settings_template")).content))
+        self.client.force_login(self.hra)
+        self.client.post(reverse("doc_settings"), {"reset": "1"})
+        self.assertNotIn("OWN", self.text(self.client.get(reverse("document_order", args=[doc.pk])).content))
+        m = User.objects.create_user("m9", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua2.branch)
+        self.client.force_login(m)
+        page = self.client.get(reverse("document", args=[doc.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn("order.docx", page.content.decode())
+        self.assertNotIn(reverse("file", args=[doc.attachments.get().pk]), page.content.decode())
+        self.assertEqual(self.client.get(reverse("file", args=[doc.attachments.get().pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("document_order", args=[doc.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("doc_settings")).status_code, 403)

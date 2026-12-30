@@ -94,6 +94,7 @@ class HireForm(PersonChecks, forms.Form):
 class MoveForm(forms.Form):
     unit = UnitChoice(label=_("Новая должность (штатная единица)"), queryset=StaffUnit.objects.none())
     date = forms.DateField(label=_("Дата перевода"), initial=timezone.localdate, widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    reason = forms.CharField(label=_("Причина перевода"), max_length=300, help_text=_("Коротко: почему сотрудник переходит. Попадёт в приказ."))
 
     def __init__(self, *a, units, **kw):
         super().__init__(*a, **kw)
@@ -321,3 +322,25 @@ class CandidateForm(forms.Form):
                 del self.fields[k]
             self.fields["phone"].required = True
             self.fields["position"].required = True
+
+
+class DocSettingsForm(forms.Form):
+    """Реквизиты, которые программа сама подставляет в приказы."""
+    signer_name = forms.CharField(label=_("Руководитель (подписывает приказы)"), max_length=200, required=False, help_text=_("Фамилия и инициалы, как в подписи."))
+    template = forms.FileField(label=_("Свой шаблон приказа о переводе (DOCX)"), required=False, help_text=_("Не обязательно. Если не загружать, используется встроенный шаблон."))
+
+    def __init__(self, *a, branches, **kw):
+        super().__init__(*a, **kw)
+        self.branches = list(branches)
+        for b in self.branches:
+            self.fields[f"employer_{b.pk}"] = forms.CharField(label=_("Работодатель") + f": {b.name}", max_length=200, required=False, initial=b.employer)
+        self.order_fields(["signer_name"] + [f"employer_{b.pk}" for b in self.branches] + ["template"])
+
+    def clean_template(self):
+        f = self.cleaned_data.get("template")
+        if f:
+            if not f.name.lower().endswith(".docx"):
+                raise forms.ValidationError(_("Нужен файл Word в формате DOCX."))
+            if f.size > 2 * 1024 * 1024:
+                raise forms.ValidationError(_("Файл больше 2 МБ."))
+        return f

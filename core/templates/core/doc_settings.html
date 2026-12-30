@@ -1,0 +1,9 @@
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<h1>{% t "Реквизиты для документов" %}</h1><p class="sub">{% t "Заполните один раз: программа сама подставит это в приказы." %}</p>
+<form method="post" enctype="multipart/form-data" class="f">{% csrf_token %}{{ form.as_p }}<div class="ac"><button class="btn p">{% t "Записать" %}</button></div></form>
+<div class="grp" style="margin-top:16px;max-width:980px"><h3>{% t "Шаблон приказа о переводе (ротация)" %}</h3>
+<p>{% if own %}{% t "Сейчас используется ваш загруженный шаблон." %}{% else %}{% t "Сейчас используется встроенный шаблон." %}{% endif %} {% t "При каждом переводе программа заполняет его данными сотрудника и кладёт готовый приказ во вложения документа." %}</p>
+<div class="ac"><a class="btn" href="{% url 'doc_settings_template' %}">{% t "Скачать текущий шаблон" %}</a>{% if own %}<form method="post" style="margin:0">{% csrf_token %}<button class="btn" name="reset" value="1">{% t "Вернуть встроенный шаблон" %}</button></form>{% endif %}</div>
+<p class="mut">{% t "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл выше." %}</p>
+<p class="flds">{% for f in fields %}<code>{{ "{" }}{{ f }}{{ "}" }}</code> {% endfor %}</p></div>
+{% endblock %}

@@ -16,6 +16,7 @@ class Company(models.Model):
     slug = models.SlugField(unique=True)
     brand_color = models.CharField(_("Цвет бренда"), max_length=7, default="#1F3A5F")
     default_language = models.CharField(max_length=5, default="ru")
+    signer_name = models.CharField(_("Руководитель (подписывает приказы)"), max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -57,6 +58,7 @@ class CompanyOwned(models.Model):
 
 class Branch(CompanyOwned):
     name = models.CharField(_("Филиал"), max_length=200)
+    employer = models.CharField(_("Работодатель (юридическое название)"), max_length=200, blank=True)
 
     class Meta:
         unique_together = [("company", "name")]
@@ -166,6 +168,7 @@ class HRDocument(CompanyOwned):
     probation_months = models.PositiveSmallIntegerField(default=0)
     probation_days = models.PositiveSmallIntegerField(default=0)
     salary = models.PositiveBigIntegerField(null=True, blank=True)
+    from_salary = models.PositiveBigIntegerField(null=True, blank=True)
     reason = models.CharField(_("Основание"), max_length=300, blank=True)
     posted = models.BooleanField(_("Проведён"), default=False)
     author = models.ForeignKey(User, null=True, on_delete=models.SET_NULL)
@@ -215,6 +218,9 @@ class HRDocument(CompanyOwned):
             raise ValidationError(_("Документ уже проведён."))
         self.clean()
         emp = Employee.objects.select_for_update().get(pk=self.employee_id)
+        if self.kind == self.Kind.TRANSFER:
+            # Прежний оклад запоминаем до изменения: он нужен в приказе о переводе
+            self.from_salary = emp.salary if emp.salary is not None else (emp.unit.salary if emp.unit_id else None)
         if self.kind in (self.Kind.HIRE, self.Kind.TRANSFER):
             unit = StaffUnit.objects.select_for_update().get(pk=self.to_unit_id)
             if unit.vacant < 1:
@@ -264,6 +270,7 @@ class Attachment(CompanyOwned):
              "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
              "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
+    hr_only = models.BooleanField(default=False)  # содержит оклад: видно только тем, кто видит всю компанию
     document = models.ForeignKey(HRDocument, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
     employee = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
     position = models.ForeignKey(Position, null=True, blank=True, on_delete=models.CASCADE, related_name="attachments")
@@ -300,6 +307,7 @@ class Template(CompanyOwned):
     title = models.CharField(_("Название"), max_length=200)
     category = models.CharField(_("Раздел"), max_length=20, choices=Category.choices, default=Category.OTHER)
     body = models.TextField(_("Текст шаблона"), blank=True)
+    code = models.CharField(max_length=30, blank=True, db_index=True)  # служебная метка: шаблон приказа, который программа заполняет сама
     filename = models.CharField(max_length=200, blank=True)
     content_type = models.CharField(max_length=100, blank=True)
     size = models.PositiveIntegerField(default=0)
