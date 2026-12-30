@@ -729,5 +729,12 @@
 "Валюта": "Currency",
 "Впишите сумму цифрами, например 2 200 000.": "Enter the amount in digits, e.g. 2 200 000.",
 "Все места заняты": "All places are taken",
-"Сначала добавьте единицу в штатном расписании.": "Add a unit in the staffing table first."
+"Сначала добавьте единицу в штатном расписании.": "Add a unit in the staffing table first.",
+"Журнал приёмов, ротаций и увольнений. По каждому документу готов приказ в Word.": "Journal of hires, rotations and dismissals. Each document has a ready Word order.",
+"Любые": "Any",
+"Есть подписанный файл": "Signed file attached",
+"Нет подписанного файла": "No signed file",
+"Поиск: фамилия или номер документа": "Search: surname or document number",
+"Подписанный файл": "Signed file",
+"Скачать приказ в Word": "Download the order as Word"
 }

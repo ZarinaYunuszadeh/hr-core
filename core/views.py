@@ -552,17 +552,103 @@ def _docs_with_counts(user):
     return scope.documents_for(user).annotate(n_files=Count("attachments")).order_by("-date", "-id")
 
 
+def _typed_period(G, month_default=False):
+    """Период, набранный руками: from/to в виде 01.12.2026. Возвращает (начало, конец, ошибка ввода)."""
+    import calendar
+    import datetime
+    from django.utils import timezone
+
+    def day(text):
+        text = (text or "").strip()
+        for fmt in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d"):
+            try:
+                return datetime.datetime.strptime(text, fmt).date()
+            except ValueError:
+                pass
+        return None
+
+    raw_from, raw_to = G.get("from", ""), G.get("to", "")
+    start, end = day(raw_from), day(raw_to)
+    bad = bool((raw_from.strip() and not start) or (raw_to.strip() and not end))
+    if start and not end:
+        end = start.replace(day=calendar.monthrange(start.year, start.month)[1])
+    elif end and not start:
+        start = end.replace(day=1)
+    elif not start and month_default:
+        today = timezone.localdate()
+        start, end = today.replace(day=1), today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    if start and start > end:
+        start, end = end, start
+    return start, end, bad
+
+
 @login_required
 def documents(request):
-    qs = _docs_with_counts(request.user)
-    kind, files = request.GET.get("kind", ""), request.GET.get("files", "")
-    if kind in HRDocument.Kind.values:
-        qs = qs.filter(kind=kind)
+    import calendar
+    import datetime
+    from django.utils import timezone
+    u = request.user
+    G = request.GET
+    K = HRDocument.Kind
+    kind, files, q = G.get("kind", ""), G.get("files", ""), G.get("q", "").strip()
+    if kind not in K.values:
+        kind = ""
+    if files not in ("0", "1"):
+        files = ""
+    start, end, bad = _typed_period(G)
+    today = timezone.localdate()
+    month = (today.replace(day=1), today.replace(day=calendar.monthrange(today.year, today.month)[1]))
+    qs = _docs_with_counts(u).select_related("from_unit__position", "from_unit__branch")
+    if start:
+        qs = qs.filter(date__range=(start, end))
+    if q:
+        qs = qs.filter(Q(employee__last_name__icontains=q) | Q(employee__first_name__icontains=q) | Q(number__icontains=q))
     if files == "1":
         qs = qs.filter(n_files__gt=0)
     elif files == "0":
         qs = qs.filter(n_files=0)
-    return render(request, "core/documents.html", {"rows": qs[:200], "kind": kind, "files": files, "kinds": HRDocument.Kind.choices})
+    per_kind = {}
+    for k in qs.values_list("kind", flat=True):
+        per_kind[k] = per_kind.get(k, 0) + 1
+    total = sum(per_kind.values())
+    if kind:
+        qs = qs.filter(kind=kind)
+    base = G.copy()
+    for k in ("from", "to"):
+        base.pop(k, None)
+    if start:
+        base["from"], base["to"] = f"{start:%d.%m.%Y}", f"{end:%d.%m.%Y}"
+
+    def link(**change):
+        p = base.copy()
+        for k, v in change.items():
+            p.pop(k, None)
+            if v:
+                p[k] = v
+        return "?" + p.urlencode() if p else "?"
+
+    span = f"{start:%d.%m.%Y} – {end:%d.%m.%Y}" if start else _("за всё время")
+    tiles = [{"label": _("Все документы"), "n": total, "url": link(kind=""), "on": not kind, "hint": span, "tone": ""},
+             {"label": _("Приём на работу"), "n": per_kind.get(K.HIRE, 0), "url": link(kind=K.HIRE), "on": kind == K.HIRE, "hint": span, "tone": "hire"},
+             {"label": _("Ротация"), "n": per_kind.get(K.TRANSFER, 0), "url": link(kind=K.TRANSFER), "on": kind == K.TRANSFER, "hint": span, "tone": "transfer"},
+             {"label": _("Увольнение"), "n": per_kind.get(K.DISMISSAL, 0), "url": link(kind=K.DISMISSAL), "on": kind == K.DISMISSAL, "hint": span, "tone": "dismissal"}]
+    shown = kind and per_kind.get(kind, 0) or (0 if kind else total)
+    rows = list(qs[:300])
+    names = {K.HIRE: _("Приём на работу"), K.TRANSFER: _("Ротация"), K.DISMISSAL: _("Увольнение")}
+    for d in rows:
+        d.kind_name = names.get(d.kind, d.get_kind_display())
+        d.initials = ((d.employee.last_name[:1] + d.employee.first_name[:1]) or "?").upper()
+        d.tone = (d.employee_id or 0) % 5
+        place = lambda x: f"{x.position}, {x.branch}" if x else ""
+        d.line = place(d.to_unit) if d.kind == K.HIRE else (place(d.from_unit) if d.kind == K.DISMISSAL else "")
+        d.old, d.new = (place(d.from_unit), place(d.to_unit)) if d.kind == K.TRANSFER else ("", "")
+    is_month = bool(start) and (start, end) == month
+    nav = {"from": f"{start:%d.%m.%Y}" if start else "", "to": f"{end:%d.%m.%Y}" if start else "", "bad": bad, "all": not start, "is_now": is_month,
+           "now_url": link(**{"from": f"{month[0]:%d.%m.%Y}", "to": f"{month[1]:%d.%m.%Y}"}), "all_url": link(**{"from": "", "to": ""})}
+    return render(request, "core/documents.html", {"rows": rows, "kind": kind, "files": files, "q": q, "tiles": tiles, "nav": nav, "shown": shown, "more": shown > len(rows),
+                                                   "filtered": bool(kind or files or q or start),
+                                                   "file_chips": [{"label": _("Любые"), "url": link(files=""), "on": not files}, {"label": _("Есть подписанный файл"), "url": link(files="1"), "on": files == "1"},
+                                                                  {"label": _("Нет подписанного файла"), "url": link(files="0"), "on": files == "0"}]})
 
 
 def _attachments_for(user):

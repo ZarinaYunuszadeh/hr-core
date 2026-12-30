@@ -1083,3 +1083,38 @@ class HirePlaces(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("нет вакантной", r.content.decode())
         self.assertFalse(Employee.objects.filter(last_name="Ortiqcha").exists())
+
+
+class DocumentsJournal(TestCase):
+    def setUp(self):
+        self.a, self.ua, self.ua2, self.hra = make_company("alfa", units=3)
+        self.e = hire(self.a, self.ua, self.hra, name="Karimova")
+        self.e2 = hire(self.a, self.ua, self.hra, name="Salimova")
+        self.client.force_login(self.hra)
+        self.client.post(reverse("move", args=[self.e.pk]), {"unit": self.ua2.pk, "date": "2026-12-20", "reason": "Filial ehtiyoji"})
+        self.client.post(reverse("dismiss", args=[self.e2.pk]), {"date": "2026-11-10", "reason": "O‘z xohishi"})
+
+    def test_tiles_kinds_period_and_search(self):
+        get = lambda **p: self.client.get(reverse("documents"), {k.rstrip("_"): v for k, v in p.items()}).content.decode()
+        html = get()
+        self.assertEqual(html.count('<a class="etile'), 4)
+        tr = HRDocument.objects.get(kind="transfer")
+        out = HRDocument.objects.get(kind="dismissal")
+        for d in (tr, out):
+            self.assertIn(d.number, html)
+            self.assertIn(reverse("document_order", args=[d.pk]), html)
+        self.assertIn("Filial ehtiyoji", html)
+        only = get(kind="transfer")
+        self.assertIn(tr.number + "</a>", only)
+        self.assertNotIn(out.number + "</a>", only)
+        nov = get(from_="01.11.2026", to="30.11.2026")
+        self.assertIn(out.number + "</a>", nov)
+        self.assertNotIn(tr.number + "</a>", nov)
+        found = get(q="salim")
+        self.assertIn(out.number + "</a>", found)
+        self.assertNotIn(tr.number + "</a>", found)
+        self.assertIn("01.12.2026", get(from_="99.99.2026"))
+        self.assertEqual(self.client.get(reverse("documents"), {"kind": "x", "files": "7"}).status_code, 200)
+        m = User.objects.create_user("m5", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua2.branch)
+        self.client.force_login(m)
+        self.assertNotIn("order.docx", get())
