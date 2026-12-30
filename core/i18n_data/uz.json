@@ -699,5 +699,14 @@
 "стаж": "staj",
 "Стаж": "Staj",
 "Открыть карточку": "Kartochkani ochish",
-"Изменить данные": "Ma’lumotni o‘zgartirish"
+"Изменить данные": "Ma’lumotni o‘zgartirish",
+"Работали на конец месяца": "Oy oxirida ishlagan",
+"сейчас": "hozir",
+"Уволено": "Bo‘shatilgan",
+"Период": "Davr",
+"Предыдущий месяц": "Oldingi oy",
+"Следующий месяц": "Keyingi oy",
+"Этот месяц": "Shu oy",
+"За всё время": "Butun davr",
+"Показать": "Ko‘rsatish"
 }

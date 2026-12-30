@@ -993,12 +993,29 @@ class EmployeeList(TestCase):
         for name in ("move", "dismiss", "employee_edit"):
             self.assertIn(reverse(name, args=[self.e.pk]), html)
         self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"branch": self.ua2.branch.pk}).content.decode())
-        self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"status": "dismissed"}).content.decode())
-        Employee.objects.filter(pk=self.e.pk).update(hired_on=timezone.localdate().replace(day=1))
-        self.assertIn("Karimova", self.client.get(reverse("employees"), {"new": "1"}).content.decode())
-        Employee.objects.filter(pk=self.e.pk).update(hired_on="2020-01-15")
-        self.assertNotIn("Karimova", self.client.get(reverse("employees"), {"new": "1"}).content.decode())
-        self.assertEqual(self.client.get(reverse("employees"), {"status": "x", "sort": "zzz"}).status_code, 200)
+        import datetime
+        today = timezone.localdate()
+        first = today.replace(day=1)
+        last_month = first - datetime.timedelta(days=1)
+        get = lambda **p: self.client.get(reverse("employees"), p).content.decode()
+        Employee.objects.filter(pk=self.e.pk).update(hired_on=first)
+        self.assertIn("Karimova", get(show="hired"))
+        self.assertNotIn("Karimova", get(show="left"))
+        # в прошлом месяце её ещё не было: ни в приёме, ни в списке на конец месяца
+        self.assertNotIn("Karimova", get(show="hired", period=f"{last_month:%Y-%m}"))
+        self.assertNotIn("Karimova", get(period=f"{last_month:%Y-%m}"))
+        Employee.objects.filter(pk=self.e.pk).update(hired_on=last_month.replace(day=1))
+        self.assertIn("Karimova", get(show="hired", period=f"{last_month:%Y-%m}"))
+        self.assertNotIn("Karimova", get(show="hired"))
+        self.assertIn("Karimova", get(show="hired", period="all"))
+        # уволена в этом месяце: на конец прошлого месяца числилась, сейчас нет
+        Employee.objects.filter(pk=self.e.pk).update(status="dismissed", dismissed_on=today)
+        self.assertIn("Karimova", get(show="left"))
+        self.assertNotIn("Karimova", get())
+        self.assertIn("Karimova", get(period=f"{last_month:%Y-%m}"))
+        self.assertNotIn("Karimova", get(show="left", period=f"{last_month:%Y-%m}"))
+        self.assertEqual(self.client.get(reverse("employees"), {"show": "x", "sort": "zzz", "period": "2999-13"}).status_code, 200)
+        self.assertEqual(self.client.get(reverse("employees"), {"period": "2999-01"}).status_code, 200)
 
     def test_excel_and_manager_has_no_actions(self):
         import io

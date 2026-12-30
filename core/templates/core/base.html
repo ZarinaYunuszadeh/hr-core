@@ -192,6 +192,9 @@ table.emp td{vertical-align:middle;padding-top:10px;padding-bottom:10px}table.em
 .ddm.r{left:auto;right:0;min-width:210px}.ddm{text-align:left}table.emp .tw,.tw:has(table.emp){overflow:visible}
 @media(max-width:900px){.etiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tw:has(table.emp){overflow-x:auto}}
 @media print{.etiles,.ebar,.efound a,.np,.phead .ac{display:none!important}.eav{display:none}}
+.eper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.eperl{color:var(--mut);font-size:13px;margin-right:2px}.eper input[type=month]{min-height:36px;padding:0 10px;border-radius:10px;font-weight:500;color:var(--ink)}
+.epa{display:grid;place-items:center;width:34px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--pd);text-decoration:none;font-size:20px;line-height:1}.epa:hover{border-color:var(--p2);background:var(--foam)}
+@media print{.eper a,.epa{display:none!important}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
 <div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">{% include "core/_logo.html" %}HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>

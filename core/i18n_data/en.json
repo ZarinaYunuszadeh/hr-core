@@ -699,5 +699,14 @@
 "стаж": "tenure",
 "Стаж": "Tenure",
 "Открыть карточку": "Open card",
-"Изменить данные": "Edit details"
+"Изменить данные": "Edit details",
+"Работали на конец месяца": "Working at month end",
+"сейчас": "now",
+"Уволено": "Dismissed",
+"Период": "Period",
+"Предыдущий месяц": "Previous month",
+"Следующий месяц": "Next month",
+"Этот месяц": "This month",
+"За всё время": "All time",
+"Показать": "Show"
 }
