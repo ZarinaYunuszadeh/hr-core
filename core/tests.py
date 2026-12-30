@@ -703,7 +703,7 @@ class StaffTable(TestCase):
         hire(a, ua, hra, name="AlfaXodim")
         self.client.force_login(hra)
         html = self.client.get(reverse("staff")).content.decode()
-        for part in ("Filial 1", "Savdo", "AlfaXodim A", "занято: 1", "вакантно: 2", "укомплектованность: 33%", reverse("unit_edit", args=[ua.pk])):
+        for part in ("Filial 1", "Savdo", "AlfaXodim A", "<b>1</b> / 2 занято", "вакантно: 1", "<b>33%</b>", reverse("unit_edit", args=[ua.pk])):
             self.assertIn(part, html)
         hire(a, ua, hra, name="Ikkinchi")
         html = self.client.get(reverse("staff") + "?vacant=1").content.decode()

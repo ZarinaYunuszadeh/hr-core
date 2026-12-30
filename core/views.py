@@ -222,7 +222,10 @@ def staff(request):
             t["vac"] += x.vac
             t["fund"] += x.fund
     tot = lambda k: sum(g[k] for g in groups)
-    return render(request, "core/staff.html", {"groups": groups, "branch": branch, "only_vac": only_vac, "branches": Branch.objects.filter(company=scope.company_of(u)),
+    for g in groups:
+        g["pct"] = round(g["occ"] / g["units"] * 100) if g["units"] else 0
+    pay = u.sees_whole_company
+    return render(request, "core/staff.html", {"groups": groups, "has_pay": pay and any(x.salary for x in units), "branch": branch, "only_vac": only_vac, "branches": Branch.objects.filter(company=scope.company_of(u)),
                                                "t_units": tot("units"), "t_occ": tot("occ"), "t_vac": tot("vac"), "t_fund": tot("fund"), "pay": u.sees_whole_company, "fill": round(tot("occ") / tot("units") * 100) if tot("units") else 0})
 
 

@@ -605,5 +605,8 @@
 "← К штатному расписанию": "← Back to staffing table",
 "➕ Создать новое подразделение…": "➕ Create a new department…",
 "➕ Создать новую должность…": "➕ Create a new position…",
-"➕ Создать новый филиал…": "➕ Create a new branch…"
+"➕ Создать новый филиал…": "➕ Create a new branch…",
+"Занято / штат": "Filled / planned",
+"руководитель:": "reports to:",
+"Оклады пока не указаны. Откройте должность кнопкой с карандашом и укажите оклад: фонд посчитается сам.": "Salaries are not set yet. Open a position with the pencil button and enter the salary: the payroll total is calculated automatically."
 }

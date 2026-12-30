@@ -605,5 +605,8 @@
 "← К штатному расписанию": "← Shtat jadvaliga",
 "➕ Создать новое подразделение…": "➕ Yangi bo‘lim yaratish…",
 "➕ Создать новую должность…": "➕ Yangi lavozim yaratish…",
-"➕ Создать новый филиал…": "➕ Yangi filial yaratish…"
+"➕ Создать новый филиал…": "➕ Yangi filial yaratish…",
+"Занято / штат": "Band / shtat",
+"руководитель:": "rahbari:",
+"Оклады пока не указаны. Откройте должность кнопкой с карандашом и укажите оклад: фонд посчитается сам.": "Oylik maoshlar hali kiritilmagan. Lavozimni qalam belgisi bilan oching va oylikni yozing: fond o‘zi hisoblanadi."
 }
