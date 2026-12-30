@@ -602,7 +602,15 @@ def documents(request):
     if start:
         qs = qs.filter(date__range=(start, end))
     if q:
-        qs = qs.filter(Q(employee__last_name__icontains=q) | Q(employee__first_name__icontains=q) | Q(number__icontains=q))
+        qs = qs.filter(Q(employee__last_name__icontains=q) | Q(employee__first_name__icontains=q) | Q(number__icontains=q)
+                       | Q(to_unit__position__name__icontains=q) | Q(to_unit__branch__name__icontains=q) | Q(from_unit__position__name__icontains=q) | Q(from_unit__branch__name__icontains=q))
+    # Отбор по филиалу и должности: учитываем и прежнее место (ротация, увольнение), и новое
+    branch, pos = G.get("branch", ""), G.get("pos", "")
+    branch, pos = (branch if branch.isdigit() else ""), (pos if pos.isdigit() else "")
+    if branch:
+        qs = qs.filter(Q(to_unit__branch_id=branch) | Q(from_unit__branch_id=branch))
+    if pos:
+        qs = qs.filter(Q(to_unit__position_id=pos) | Q(from_unit__position_id=pos))
     if files == "1":
         qs = qs.filter(n_files__gt=0)
     elif files == "0":
@@ -649,7 +657,9 @@ def documents(request):
     nav = {"from": f"{start:%d.%m.%Y}" if start else "", "to": f"{end:%d.%m.%Y}" if start else "", "bad": bad, "all": not start, "is_now": is_month,
            "now_url": link(**{"from": f"{month[0]:%d.%m.%Y}", "to": f"{month[1]:%d.%m.%Y}"}), "all_url": link(**{"from": "", "to": ""})}
     return render(request, "core/documents.html", {"rows": rows, "kind": kind, "files": files, "q": q, "tiles": tiles, "nav": nav, "shown": shown, "more": shown > len(rows),
-                                                   "filtered": bool(kind or files or q or start),
+                                                   "filtered": bool(kind or files or q or start or branch or pos), "branch": branch, "pos": pos,
+                                                   "branches": Branch.objects.filter(company=scope.company_of(u)).order_by("name"),
+                                                   "positions": Position.objects.filter(company=scope.company_of(u), units__isnull=False).distinct().order_by("name"),
                                                    "file_chips": [{"label": _("Любые"), "url": link(files=""), "on": not files}, {"label": _("Есть подписанный файл"), "url": link(files="1"), "on": files == "1"},
                                                                   {"label": _("Нет подписанного файла"), "url": link(files="0"), "on": files == "0"}]})
 
