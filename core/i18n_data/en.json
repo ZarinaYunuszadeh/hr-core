@@ -813,5 +813,7 @@
 "Тексты поздравлений": "Greeting texts",
 "Праздники и тексты восстановлены на языке программы": "Holidays and texts restored in the program language",
 "Вернуть стандартный список праздников? Ваши правки в праздниках будут заменены.": "Restore the standard holiday list? Your holiday edits will be replaced.",
-"Вернуть стандартные праздники": "Restore standard holidays"
+"Вернуть стандартные праздники": "Restore standard holidays",
+"Эта строка добавляется в конец каждого поздравления: и ко дню рождения, и к празднику.": "This line is added to the end of every greeting, birthday and holiday alike.",
+"Например: отдел HR компании": "For example: company HR department"
 }

@@ -1,9 +1,11 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
 <h1>{% t "Поздравления" %}</h1><p class="sub">{% t "Готовые тексты: ко дню рождения с именем сотрудника, к праздникам один общий текст для всех." %}</p>
 <form method="post" class="oset gen" style="max-width:860px">{% csrf_token %}
+<section class="ocard"><div class="ohead"><span class="onum">✎</span><div><h3>{% t "Подпись" %}</h3><p>{% t "Эта строка добавляется в конец каждого поздравления: и ко дню рождения, и к празднику." %}</p></div></div>
+<input type="text" name="sign" value="{{ sign }}" maxlength="200" style="width:100%" placeholder="{% t "Например: отдел HR компании" %}" aria-label="{% t "Подпись" %}"></section>
 <section class="ocard"><div class="ohead"><span class="onum">1</span><div><h3>{% t "День рождения" %}</h3><p>{% t "Имя сотрудника программа подставит сама." %} {% t "Поля:" %} <code>{Ism}</code> <code>{F.I.Sh.}</code> <code>{Kompaniya}</code></p></div></div>
 <textarea name="text" rows="3" maxlength="600" style="width:100%" aria-label="{% t "Текст поздравления" %}">{{ text }}</textarea>
-<div class="gprev"><span class="mut">{% t "Так увидит сотрудник:" %}</span><p>{{ sample }}</p></div>
+<div class="gprev"><span class="mut">{% t "Так увидит сотрудник:" %}</span><p>{{ sample }}</p>{% if sign %}<p>{{ sign }}</p>{% endif %}</div>
 {% if own %}<div class="ac" style="margin:10px 0 0"><button class="btn sm" name="reset" value="1">{% t "Вернуть текст по умолчанию" %}</button></div>{% endif %}</section>
 <section class="ocard"><div class="ohead"><span class="onum">2</span><div><h3>{% t "Праздники" %}</h3><p>{% t "В день праздника текст появится на главной странице. Дата 01.01 повторяется каждый год, дата с годом (20.03.2027) действует один раз." %}</p></div></div>
 {% for h in items %}<div class="hol{% if not h.date_text %} nod{% endif %}"><div class="holh"><input type="text" name="h{{ h.pk }}_name" value="{{ h.name }}" maxlength="120" aria-label="{% t "Название праздника" %}"><input type="text" class="hdate" name="h{{ h.pk }}_date" value="{{ h.date_text }}" placeholder="{% t "дд.мм" %}" maxlength="10" inputmode="numeric" aria-label="{% t "Дата" %}"><label class="hon"><input type="checkbox" name="h{{ h.pk }}_on"{% if h.active %} checked{% endif %}> {% t "включён" %}</label><button class="hdel" name="delete" value="{{ h.pk }}" title="{% t "Удалить" %}" aria-label="{% t "Удалить" %}">×</button></div>

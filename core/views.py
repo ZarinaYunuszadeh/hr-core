@@ -138,7 +138,8 @@ def greeting(request):
             Holiday.objects.filter(company=company, pk=P["delete"]).delete()
             return redirect("greeting")
         company.birthday_text = P.get("text", "").strip()[:600]
-        company.save(update_fields=["birthday_text"])
+        company.greeting_sign = " ".join(P.get("sign", "").split())[:200]
+        company.save(update_fields=["birthday_text", "greeting_sign"])
         for h in items:
             name = P.get(f"h{h.pk}_name", "").strip()[:120]
             if not name:
@@ -165,7 +166,7 @@ def greeting(request):
             messages.success(request, _("Записано"))
         return redirect("greeting")
     text = company.birthday_text or _greeting_default()
-    return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "items": items,
+    return render(request, "core/greeting.html", {"text": text, "own": bool(company.birthday_text), "items": items, "sign": company.greeting_sign,
                                                   "sample": text.replace("{Ism}", "Madina").replace("{F.I.Sh.}", "Karimova Madina").replace("{Kompaniya}", company.name)})
 
 
@@ -217,17 +218,18 @@ def home(request):
     soon = sorted(((next_birthday(e.birth_date), e) for e in emps if e.birth_date), key=lambda x: (x[0], x[1].last_name))
     company = scope.company_of(u)
     greet = (company.birthday_text or "").strip() or _greeting_default()
+    sign = ("\n\n" + company.greeting_sign) if company.greeting_sign else ""
     bdays = []
     for d, e in soon:
         days = (d - today).days
         if days > 14:
             break
-        text = greet.replace("{Ism}", e.first_name).replace("{F.I.Sh.}", e.full_name).replace("{Kompaniya}", company.name)
+        text = greet.replace("{Ism}", e.first_name).replace("{F.I.Sh.}", e.full_name).replace("{Kompaniya}", company.name) + sign
         bdays.append({"e": e, "date": d, "days": days, "today": days == 0, "text": text, "initials": ((e.last_name[:1] + e.first_name[:1]) or "?").upper(), "tone": e.pk % 5,
                       "phone": "".join(ch for ch in e.phone if ch.isdigit() or ch == "+") if e.phone and len(e.phone.strip()) > 6 else ""})
     b_today = [b for b in bdays if b["today"]]
     hols = sorted(((h.next_date(today), h) for h in _holidays(company)), key=lambda x: (x[0] is None, x[0] or today))
-    hols = [{"h": h, "date": d, "days": (d - today).days, "today": d == today, "text": h.text} for d, h in hols if d and (d - today).days <= 10]
+    hols = [{"h": h, "date": d, "days": (d - today).days, "today": d == today, "text": h.text + sign} for d, h in hols if d and (d - today).days <= 10]
     h_today = [x for x in hols if x["today"]]
     # Задачи с приоритетом: 1 — срочно, 2 — на этой неделе, 3 — когда будет время
     tasks = []
