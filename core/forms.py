@@ -325,22 +325,24 @@ class CandidateForm(forms.Form):
 
 
 class DocSettingsForm(forms.Form):
-    """Реквизиты, которые программа сама подставляет в приказы."""
-    signer_name = forms.CharField(label=_("Руководитель (подписывает приказы)"), max_length=200, required=False, help_text=_("Фамилия и инициалы, как в подписи."))
-    template = forms.FileField(label=_("Свой шаблон приказа о переводе (DOCX)"), required=False, help_text=_("Не обязательно. Если не загружать, используется встроенный шаблон."))
+    """Реквизиты, которые программа сама подставляет в приказы, и свои шаблоны приказов."""
+    KINDS = ("hire", "transfer", "dismissal")
+    signer_name = forms.CharField(label=_("Кто подписывает приказы"), max_length=200, required=False, widget=forms.TextInput(attrs={"placeholder": _("Фамилия И. О.")}))
 
     def __init__(self, *a, branches, **kw):
         super().__init__(*a, **kw)
         self.branches = list(branches)
         for b in self.branches:
-            self.fields[f"employer_{b.pk}"] = forms.CharField(label=_("Работодатель") + f": {b.name}", max_length=200, required=False, initial=b.employer)
-        self.order_fields(["signer_name"] + [f"employer_{b.pk}" for b in self.branches] + ["template"])
+            self.fields[f"employer_{b.pk}"] = forms.CharField(label=b.name, max_length=200, required=False, initial=b.employer, widget=forms.TextInput(attrs={"placeholder": _("Официальное название работодателя")}))
+        for k in self.KINDS:
+            self.fields[f"template_{k}"] = forms.FileField(required=False, widget=forms.FileInput(attrs={"accept": ".docx", "class": "tfile"}))
 
-    def clean_template(self):
-        f = self.cleaned_data.get("template")
-        if f:
-            if not f.name.lower().endswith(".docx"):
-                raise forms.ValidationError(_("Нужен файл Word в формате DOCX."))
-            if f.size > 2 * 1024 * 1024:
-                raise forms.ValidationError(_("Файл больше 2 МБ."))
-        return f
+    def clean(self):
+        d = super().clean()
+        for k in self.KINDS:
+            f = d.get(f"template_{k}")
+            if f and not f.name.lower().endswith(".docx"):
+                self.add_error(f"template_{k}", _("Нужен файл Word в формате DOCX."))
+            elif f and f.size > 2 * 1024 * 1024:
+                self.add_error(f"template_{k}", _("Файл больше 2 МБ."))
+        return d

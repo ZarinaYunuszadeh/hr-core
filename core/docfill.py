@@ -93,38 +93,60 @@ def fill_docx(data, values):
     return out.getvalue()
 
 
-TRANSFER_FIELDS = ["Kompaniya", "Raqam", "Sana", "F.I.Sh.", "Tabel raqami", "Rotatsiya sanasi", "Eski filial", "Yangi filial", "Eski ish beruvchi", "Yangi ish beruvchi",
-                   "Eski bo‘lim", "Yangi bo‘lim", "Eski lavozim", "Yangi lavozim", "Eski oylik", "Yangi oylik", "Sabab", "Rahbar F.I.Sh."]
-TRANSFER_BUILTIN = "transfer_order_uz.docx"
+# Приказы, которые программа готовит сама при проведении кадрового документа.
+ORDERS = {
+    "hire": {"file": "hire_order_uz.docx", "code": "hire_order",
+             "fields": ["Kompaniya", "Raqam", "Sana", "F.I.Sh.", "Tabel raqami", "Ish boshlash sanasi", "Filial", "Ish beruvchi", "Bo‘lim", "Lavozim", "Oylik", "Sinov muddati", "Rahbar F.I.Sh."]},
+    "transfer": {"file": "transfer_order_uz.docx", "code": "transfer_order",
+                 "fields": ["Kompaniya", "Raqam", "Sana", "F.I.Sh.", "Tabel raqami", "Rotatsiya sanasi", "Eski filial", "Yangi filial", "Eski ish beruvchi", "Yangi ish beruvchi",
+                            "Eski bo‘lim", "Yangi bo‘lim", "Eski lavozim", "Yangi lavozim", "Eski oylik", "Yangi oylik", "Sabab", "Rahbar F.I.Sh."]},
+    "dismissal": {"file": "dismissal_order_uz.docx", "code": "dismissal_order",
+                  "fields": ["Kompaniya", "Raqam", "Sana", "F.I.Sh.", "Tabel raqami", "Oxirgi ish kuni", "Filial", "Ish beruvchi", "Bo‘lim", "Lavozim", "Sabab", "Rahbar F.I.Sh."]},
+}
 
 
 def _money(v):
     return f"{int(v):,}".replace(",", " ") + " so‘m" if v else ""
 
 
-def transfer_values(doc):
-    """Поля приказа о переводе (ротации). «Eski YaTT» и «Yangi YaTT» оставлены как второе имя поля работодателя."""
-    e, a, b, c = doc.employee, doc.from_unit, doc.to_unit, doc.company
-    v = {"Kompaniya": c.name, "Raqam": doc.number, "Sana": _d(doc.date), "Rotatsiya sanasi": _d(doc.date), "F.I.Sh.": e.full_name, "Tabel raqami": e.personnel_no,
-         "Eski filial": a.branch.name if a else "", "Yangi filial": b.branch.name if b else "",
-         "Eski ish beruvchi": a.branch.employer if a else "", "Yangi ish beruvchi": b.branch.employer if b else "",
-         "Eski bo‘lim": a.department.name if a else "", "Yangi bo‘lim": b.department.name if b else "",
-         "Eski lavozim": a.position.name if a else "", "Yangi lavozim": b.position.name if b else "",
-         "Eski oylik": _money(doc.from_salary), "Yangi oylik": _money(doc.salary), "Sabab": doc.reason, "Rahbar F.I.Sh.": c.signer_name}
-    v["Eski YaTT"], v["Yangi YaTT"] = v["Eski ish beruvchi"], v["Yangi ish beruvchi"]
-    v["Eski bo'lim"], v["Yangi bo'lim"] = v["Eski bo‘lim"], v["Yangi bo‘lim"]
-    return {k: (str(x).strip() or BLANK) for k, x in v.items()}
+def _unit(u, prefix=""):
+    p = (prefix + " ") if prefix else ""
+    cap = (lambda x: x) if prefix else (lambda x: x.capitalize())
+    return {cap(p + "filial"): u.branch.name if u else "", cap(p + "ish beruvchi"): u.branch.employer if u else "",
+            cap(p + "bo‘lim"): u.department.name if u else "", cap(p + "lavozim"): u.position.name if u else ""}
 
 
-def transfer_template(company):
+def order_values(doc):
+    """Поля приказа по проведённому документу. Варианты написания (YaTT, прямой апостроф) оставлены для своих шаблонов."""
+    e, c = doc.employee, doc.company
+    v = {"Kompaniya": c.name, "Raqam": doc.number, "Sana": _d(doc.date), "F.I.Sh.": e.full_name, "Tabel raqami": e.personnel_no, "Sabab": doc.reason, "Rahbar F.I.Sh.": c.signer_name}
+    if doc.kind == "transfer":
+        v.update(_unit(doc.from_unit, "Eski"))
+        v.update(_unit(doc.to_unit, "Yangi"))
+        v.update({"Rotatsiya sanasi": _d(doc.date), "Eski oylik": _money(doc.from_salary), "Yangi oylik": _money(doc.salary)})
+        v["Eski YaTT"], v["Yangi YaTT"] = v["Eski ish beruvchi"], v["Yangi ish beruvchi"]
+    elif doc.kind == "hire":
+        v.update(_unit(doc.to_unit))
+        probation = f"{doc.probation_days} kun" if doc.probation_days else (f"{doc.probation_months} oy" if doc.probation_months else "sinovsiz")
+        v.update({"Ish boshlash sanasi": _d(doc.date), "Oylik": _money(doc.salary), "Sinov muddati": probation})
+    else:
+        v.update(_unit(doc.from_unit))
+        v["Oxirgi ish kuni"] = _d(doc.date)
+    for k in [k for k in v if "‘" in k]:
+        v[k.replace("‘", "'")] = v[k]
+    return {k: (str(x or "").strip() or BLANK) for k, x in v.items()}
+
+
+def order_template(company, kind):
     """Свой шаблон компании, если он загружен, иначе встроенный."""
     from pathlib import Path
     from .models import Template
-    t = Template.objects.filter(company=company, code="transfer_order").exclude(filename="").first()
+    o = ORDERS[kind]
+    t = Template.objects.filter(company=company, code=o["code"]).exclude(filename="").first()
     if t and t.data:
         return bytes(t.data), True
-    return (Path(__file__).parent / "doc_templates" / TRANSFER_BUILTIN).read_bytes(), False
+    return (Path(__file__).parent / "doc_templates" / o["file"]).read_bytes(), False
 
 
-def transfer_order(doc):
-    return fill_docx(transfer_template(doc.company)[0], transfer_values(doc))
+def order_docx(doc):
+    return fill_docx(order_template(doc.company, doc.kind)[0], order_values(doc))

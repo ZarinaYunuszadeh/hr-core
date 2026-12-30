@@ -500,15 +500,19 @@ def _order_name(doc):
     return f"{_('Приказ')} {doc.number} {doc.employee.last_name}.docx"
 
 
+def _order_titles():
+    return {"hire": _("Приказ о приёме на работу"), "transfer": _("Приказ о переводе (ротация)"), "dismissal": _("Приказ об увольнении")}
+
+
 def _save_order(doc, user):
-    """Приказ о переводе готовится сам при проведении и кладётся во вложения документа."""
+    """Приказ готовится сам при проведении документа и кладётся в его вложения."""
     try:
-        data = docfill.transfer_order(doc)
+        data = docfill.order_docx(doc)
     except Exception:
         import logging
-        logging.getLogger(__name__).exception("transfer order failed for %s", doc.pk)
+        logging.getLogger(__name__).exception("order failed for %s", doc.pk)
         return None
-    return Attachment.objects.create(company=doc.company, document=doc, employee=doc.employee, title=_("Приказ о переводе") + f" № {doc.number}", filename=_order_name(doc)[:200],
+    return Attachment.objects.create(company=doc.company, document=doc, employee=doc.employee, title=f"{_order_titles()[doc.kind]} № {doc.number}", filename=_order_name(doc)[:200],
                                      content_type=Attachment.TYPES["docx"], size=len(data), data=data, uploaded_by=user, hr_only=True)
 
 
@@ -539,11 +543,11 @@ def dismiss_pick(request):
 
 @login_required
 def document_order(request, pk):
-    """Свежий приказ о переводе из текущих данных и реквизитов (на случай, если реквизиты изменили после проведения)."""
+    """Свежий приказ из текущих данных и реквизитов (на случай, если реквизиты изменили после проведения)."""
     if not request.user.sees_whole_company:
         raise Http404
-    d = get_object_or_404(scope.documents_for(request.user).filter(kind=HRDocument.Kind.TRANSFER), pk=pk)
-    return _serve(docfill.transfer_order(d), Attachment.TYPES["docx"], _order_name(d), inline=False)
+    d = get_object_or_404(scope.documents_for(request.user), pk=pk)
+    return _serve(docfill.order_docx(d), Attachment.TYPES["docx"], _order_name(d), inline=False)
 
 
 @login_required
@@ -554,11 +558,13 @@ def doc_settings(request):
     scope.require_hr(u)
     company = scope.company_of(u)
     branches = Branch.objects.filter(company=company).order_by("name")
-    form = DocSettingsForm(request.POST or None, request.FILES or None, branches=branches, initial={"signer_name": company.signer_name})
-    if request.method == "POST" and request.POST.get("reset"):
-        Template.objects.filter(company=company, code="transfer_order").delete()
+    titles = _order_titles()
+    reset = request.POST.get("reset", "")
+    if request.method == "POST" and reset in docfill.ORDERS:
+        Template.objects.filter(company=company, code=docfill.ORDERS[reset]["code"]).delete()
         messages.success(request, _("Возвращён встроенный шаблон"))
         return redirect("doc_settings")
+    form = DocSettingsForm(request.POST or None, request.FILES or None, branches=branches, initial={"signer_name": company.signer_name})
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         company.signer_name = d["signer_name"].strip()
@@ -568,21 +574,26 @@ def doc_settings(request):
             if v != b.employer:
                 b.employer = v
                 b.save(update_fields=["employer"])
-        f = d.get("template")
-        if f:
-            Template.objects.filter(company=company, code="transfer_order").delete()
-            Template.objects.create(company=company, code="transfer_order", title=_("Приказ о переводе (ротация)"), category=Template.Category.ORDER, filename=f.name[:200],
-                                    content_type=Attachment.TYPES["docx"], size=f.size, data=f.read(), uploaded_by=u)
-        AuditLog.objects.create(company=company, user=u, action="settings", target=_("Реквизиты для документов"), details=_("Изменены реквизиты для приказов"))
+        for k, o in docfill.ORDERS.items():
+            f = d.get(f"template_{k}")
+            if f:
+                Template.objects.filter(company=company, code=o["code"]).delete()
+                Template.objects.create(company=company, code=o["code"], title=titles[k], category=Template.Category.ORDER, filename=f.name[:200],
+                                        content_type=Attachment.TYPES["docx"], size=f.size, data=f.read(), uploaded_by=u)
+        AuditLog.objects.create(company=company, user=u, action="settings", target=_("Настройка приказов"), details=_("Изменены реквизиты для приказов"))
         messages.success(request, _("Записано"))
         return redirect("doc_settings")
-    return render(request, "core/doc_settings.html", {"form": form, "own": docfill.transfer_template(company)[1], "fields": docfill.TRANSFER_FIELDS})
+    hints = {"hire": _("готовится при приёме на работу"), "transfer": _("готовится при ротации"), "dismissal": _("готовится при увольнении")}
+    orders = [{"kind": k, "title": titles[k], "hint": hints[k], "own": docfill.order_template(company, k)[1], "field": form[f"template_{k}"], "fields": o["fields"]} for k, o in docfill.ORDERS.items()]
+    return render(request, "core/doc_settings.html", {"form": form, "orders": orders, "employers": [(b, form[f"employer_{b.pk}"]) for b in form.branches]})
 
 
 @login_required
-def doc_settings_template(request):
+def doc_settings_template(request, kind):
     scope.require_hr(request.user)
-    return _serve(docfill.transfer_template(scope.company_of(request.user))[0], Attachment.TYPES["docx"], "rotatsiya-buyrugi-shablon.docx", inline=False)
+    if kind not in docfill.ORDERS:
+        raise Http404
+    return _serve(docfill.order_template(scope.company_of(request.user), kind)[0], Attachment.TYPES["docx"], docfill.ORDERS[kind]["file"], inline=False)
 
 
 @login_required
@@ -958,6 +969,7 @@ def candidate_accept(request, pk):
         doc = HRDocument(company=c.company, number=HRDocument.next_number(c.company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
         err = _post(request, doc)
         if not err:
+            _save_order(doc, u)
             c.employee, c.stage = e, Candidate.Stage.HIRED
             c.save(update_fields=["employee", "stage", "updated_at"])
             CandidateEvent.objects.create(company=c.company, candidate=c, user=u, text=_("Оформлен приём на работу: %(n)s") % {"n": doc.number})
@@ -1041,7 +1053,8 @@ def hire(request):
         doc = HRDocument(company=company, number=HRDocument.next_number(company), kind=HRDocument.Kind.HIRE, date=d["date"], employee=e, to_unit=d["unit"], probation_days=3 if d["probation"] == "3d" else 0, salary=d["salary"], author=u)
         err = _post(request, doc)
         if not err:
-            return redirect("employee", pk=e.pk)
+            _save_order(doc, u)
+            return redirect("document", pk=doc.pk)
         form.add_error(None, err)
     return render(request, "core/form.html", {"form": form, "title": _("Приём на работу (создание)"), "ok": _("Провести и закрыть"), "multipart": True, "salaries": {str(x.pk): x.salary for x in scope.units_for(u) if x.salary}})
 
@@ -1074,6 +1087,7 @@ def dismiss(request, pk):
         doc = HRDocument(company=e.company, number=HRDocument.next_number(e.company), kind=HRDocument.Kind.DISMISSAL, date=form.cleaned_data["date"], employee=e, reason=form.cleaned_data["reason"], author=u)
         err = _post(request, doc)
         if not err:
-            return redirect("employee", pk=e.pk)
+            _save_order(doc, u)
+            return redirect("document", pk=doc.pk)
         form.add_error(None, err)
     return render(request, "core/form.html", {"form": form, "title": _("Увольнение (создание)"), "sub": e.full_name, "ok": _("Провести и закрыть"), "back": e.pk})

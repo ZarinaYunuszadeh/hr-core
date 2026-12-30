@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
 <h1>{% t "Ротация" %}</h1><p class="sub">{% t "Перевод сотрудника в другой филиал или на другую должность. Приказ программа готовит сама." %}</p>
 <form method="get" class="f"><p><label for="rot_emp">{% t "Кого переводим" %}:</label> <select name="employee" id="rot_emp" required><option value="">{% t "— выберите сотрудника —" %}</option>{% for e in emps %}<option value="{{ e.pk }}">{{ e.full_name }} · {{ e.unit.position }}, {{ e.unit.branch }}</option>{% endfor %}</select></p>
-<div class="ac"><button class="btn p">{% t "Продолжить" %}</button><a class="btn" href="{% url 'doc_settings' %}">{% t "Реквизиты и шаблон приказа" %}</a></div></form>
+<div class="ac"><button class="btn p">{% t "Продолжить" %}</button><a class="btn" href="{% url 'documents' %}">{% t "← К журналу" %}</a></div></form>
 <h3 style="margin:22px 0 10px">{% t "Проведённые ротации" %}</h3>
 <div class="tw"><table><thead><tr><th>{% t "Дата" %}</th><th>{% t "Номер" %}</th><th>{% t "Сотрудник" %}</th><th>{% t "Откуда" %}</th><th>{% t "Куда" %}</th><th>{% t "Причина перевода" %}</th></tr></thead><tbody>
 {% for d in rows %}<tr><td>{{ d.date|date:"d.m.Y" }}</td><td><a href="{% url 'document' d.pk %}">{{ d.number }}</a></td><td><a href="{% url 'employee' d.employee_id %}">{{ d.employee.full_name }}</a></td><td>{% if d.from_unit %}{{ d.from_unit.position }}, {{ d.from_unit.branch }}{% endif %}</td><td>{% if d.to_unit %}{{ d.to_unit.position }}, {{ d.to_unit.branch }}{% endif %}</td><td>{{ d.reason }}</td></tr>

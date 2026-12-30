@@ -165,6 +165,14 @@ details.dd{position:relative;display:inline-block}details.dd>summary{list-style:
 .ddm{position:absolute;z-index:30;top:calc(100% + 6px);left:0;min-width:270px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(12,58,65,.14);padding:6px}
 .ddm a{display:block;padding:10px 12px;border-radius:10px;color:var(--ink);text-decoration:none}.ddm a:hover,.ddm a:focus{background:var(--foam)}.ddm b{display:block;font-weight:600}.ddm small{color:var(--mut)}
 @media print{details.dd{display:none}}
+.oset{max-width:860px}.ocard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 14px}
+.ohead{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.ohead h3{margin:0;font:600 16px Manrope,sans-serif;color:var(--ink)}.ohead p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.onum{flex:none;width:28px;height:28px;border-radius:9px;background:var(--foam);color:var(--pd);font:600 14px Manrope,sans-serif;display:grid;place-items:center}
+.orow{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.orow label{color:var(--ink);font-weight:500}.orow input{width:100%}
+.otpl{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.otn b{display:block;font-weight:600;color:var(--ink)}.otn small{color:var(--mut)}
+.otb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.btn.sm{min-height:32px;padding:0 12px;font-size:13px}label.btn{cursor:pointer}.tfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.chipx.own{background:#FFF1DC;color:#8A5A12}.ofn{grid-column:1/-1;color:var(--pd);font-size:13px}.ofl{grid-column:1/-1}.ofl summary{cursor:pointer;color:var(--mut);font-size:13px}.ofl code{display:inline-block;background:var(--foam);color:var(--pd);border-radius:6px;padding:1px 6px;margin:2px 0;font-size:12px}
+@media(max-width:700px){.orow,.otpl{grid-template-columns:1fr}.otb{justify-content:flex-start}}
 </style></head><body>
 {% if request.user.is_authenticated %}{% with n=request.resolver_match.url_name k=request.resolver_match.kwargs.key %}
 <div class="sys"><b class="t"><a href="{% url 'home' %}" style="color:inherit;text-decoration:none">{% include "core/_logo.html" %}HR Markaz</a>{% if request.user.company %} <span style="font-weight:normal">· {{ request.user.company.name }}</span>{% endif %}</b><span class="sp"></span>
@@ -179,7 +187,7 @@ details.dd{position:relative;display:inline-block}details.dd>summary{list-style:
 {% if n in hr %}<div class="subs">
 <a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit move dismiss' %}cur{% endif %}">{% t "Сотрудники" %}</a>
 {% if request.user.can_edit_hr %}<a href="{% url 'hire' %}" class="{% if n == 'hire' %}cur{% endif %}">{% t "Приём на работу" %}</a>{% endif %}
-<a href="{% url 'documents' %}" class="{% if n in 'documents document dismiss_pick' %}cur{% endif %}">{% t "Кадровые документы" %}</a>{% if request.user.can_edit_hr %}<a href="{% url 'rotation' %}" class="{% if n == 'rotation' %}cur{% endif %}">{% t "Ротация" %}</a>{% endif %}
+<a href="{% url 'documents' %}" class="{% if n in 'documents document dismiss_pick rotation' %}cur{% endif %}">{% t "Кадровые документы" %}</a>
 <a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">{% t "Штатное расписание" %}</a>
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
 <a href="{% url 'reports' %}">{% t "Штатные сотрудники" %}</a>
@@ -198,7 +206,7 @@ details.dd{position:relative;display:inline-block}details.dd>summary{list-style:
 <a href="{% url 'reports' %}" class="{% if n == 'reports' %}on{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>{% t "Отчёты" %}</a>
 {% if n == 'reports' %}<div class="subs"><a href="{% url 'reports' %}" class="cur">{% t "Штатные сотрудники" %}</a></div>{% endif %}
 {% if request.user.can_edit_hr %}<a href="{% url 'audit' %}" class="{% if n in 'audit setup data_import doc_settings' %}on{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>{% t "Администрирование" %}</a>
-{% if n in 'audit setup data_import doc_settings' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a><a href="{% url 'data_import' %}" class="{% if n == 'data_import' %}cur{% endif %}">{% t "Загрузка из Excel" %}</a><a href="{% url 'doc_settings' %}" class="{% if n == 'doc_settings' %}cur{% endif %}">{% t "Реквизиты для документов" %}</a></div>{% endif %}{% endif %}
+{% if n in 'audit setup data_import doc_settings' %}<div class="subs"><a href="{% url 'audit' %}" class="{% if n == 'audit' %}cur{% endif %}">{% t "Журнал регистрации" %}</a><a href="{% url 'setup' %}" class="{% if n == 'setup' %}cur{% endif %}">{% t "Быстрый старт" %}</a><a href="{% url 'data_import' %}" class="{% if n == 'data_import' %}cur{% endif %}">{% t "Загрузка из Excel" %}</a><a href="{% url 'doc_settings' %}" class="{% if n == 'doc_settings' %}cur{% endif %}">{% t "Настройка приказов" %}</a></div>{% endif %}{% endif %}
 </nav><main>{% for m in messages %}<div class="msg" role="status">{{ m }}</div>{% endfor %}{% block body %}{% endblock %}</main></div>
 {% endwith %}{% else %}{% block anon %}{% endblock %}{% endif %}
 <script>document.addEventListener("click",function(e){document.querySelectorAll("details.lng[open]").forEach(function(d){if(!d.contains(e.target))d.removeAttribute("open")})})</script>

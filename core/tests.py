@@ -95,7 +95,7 @@ class TenantIsolation(TestCase):
         self.client.force_login(self.hra)
         r = self.client.post(reverse("hire"), {"last_name": "Yangi", "first_name": "X", "unit": self.ua.pk, "date": "2026-12-26", "probation": "3d"})
         e = Employee.objects.get(last_name="Yangi")
-        self.assertRedirects(r, reverse("employee", args=[e.pk]))
+        self.assertRedirects(r, reverse("document", args=[e.documents.get().pk]))
         self.assertEqual((e.company, e.status, e.unit), (self.a, "probation", self.ua))
 
     def test_branch_manager_sees_only_own_branch(self):
@@ -746,7 +746,7 @@ class HireCard(TestCase):
         self.assertIn('value="+998 "', self.client.get(reverse("hire")).content.decode())
         r = self.client.post(reverse("hire"), {**self.ok, "phone": "901234567", "address": "Buxoro, Navoiy 5", "photo": SimpleUploadedFile("a.png", self.PNG)})
         e = Employee.objects.get(company=self.a, last_name="Karimova")
-        self.assertRedirects(r, reverse("employee", args=[e.pk]))
+        self.assertRedirects(r, reverse("document", args=[e.documents.get().pk]))
         self.assertEqual((e.phone, e.address, e.photo_type), ("+998 90 123 45 67", "Buxoro, Navoiy 5", "image/png"))
         html = self.client.get(reverse("employee", args=[e.pk])).content.decode()
         self.assertIn("Buxoro, Navoiy 5", html)
@@ -921,7 +921,6 @@ class RotationOrder(TestCase):
         page = self.client.get(reverse("rotation")).content.decode()
         self.assertIn("Karimova", page)
         self.assertIn(doc.number, page)
-        self.assertIn(reverse("rotation"), self.client.get(reverse("employees")).content.decode())
         self.assertRedirects(self.client.get(reverse("rotation"), {"employee": self.e.pk}), reverse("move", args=[self.e.pk]))
         journal = self.client.get(reverse("documents")).content.decode()
         for name in ("hire", "rotation", "dismiss_pick"):
@@ -929,7 +928,7 @@ class RotationOrder(TestCase):
         self.assertIn("Karimova", self.client.get(reverse("dismiss_pick")).content.decode())
         self.assertRedirects(self.client.get(reverse("dismiss_pick"), {"employee": self.e.pk}), reverse("dismiss", args=[self.e.pk]))
         hire_doc = HRDocument.objects.get(kind="hire")
-        self.assertEqual(self.client.get(reverse("document_order", args=[hire_doc.pk])).status_code, 404)
+        self.assertIn("Karimova", self.text(self.client.get(reverse("document_order", args=[hire_doc.pk])).content))
 
     def test_empty_details_leave_lines_and_own_template_is_used_and_isolated(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -937,16 +936,16 @@ class RotationOrder(TestCase):
         self.client.post(reverse("move", args=[self.e.pk]), {"unit": self.ua2.pk, "date": "2026-12-30", "reason": "Sabab"})
         doc = HRDocument.objects.get(kind="transfer")
         self.assertIn(docfill.BLANK, self.text(bytes(doc.attachments.get().data)))
-        own = docfill.fill_docx(docfill.transfer_template(self.a)[0], {"Kompaniya": "OWN {Kompaniya}"})
-        self.assertEqual(self.client.post(reverse("doc_settings"), {"signer_name": "", "template": SimpleUploadedFile("my.docx", own)}).status_code, 302)
+        own = docfill.fill_docx(docfill.order_template(self.a, "transfer")[0], {"Kompaniya": "OWN {Kompaniya}"})
+        self.assertEqual(self.client.post(reverse("doc_settings"), {"signer_name": "", "template_transfer": SimpleUploadedFile("my.docx", own)}).status_code, 302)
         self.assertIn("OWN Alfa", self.text(self.client.get(reverse("document_order", args=[doc.pk])).content))
-        self.assertIn("DOCX", self.client.post(reverse("doc_settings"), {"template": SimpleUploadedFile("my.pdf", b"x")}).content.decode())
+        self.assertIn("DOCX", self.client.post(reverse("doc_settings"), {"template_hire": SimpleUploadedFile("my.pdf", b"x")}).content.decode())
         b, ub, ub2, hrb = make_company("beta")
         self.client.force_login(hrb)
         self.assertEqual(self.client.get(reverse("document_order", args=[doc.pk])).status_code, 404)
-        self.assertNotIn("OWN", self.text(self.client.get(reverse("doc_settings_template")).content))
+        self.assertNotIn("OWN", self.text(self.client.get(reverse("doc_settings_template", args=["transfer"])).content))
         self.client.force_login(self.hra)
-        self.client.post(reverse("doc_settings"), {"reset": "1"})
+        self.client.post(reverse("doc_settings"), {"reset": "transfer"})
         self.assertNotIn("OWN", self.text(self.client.get(reverse("document_order", args=[doc.pk])).content))
         m = User.objects.create_user("m9", password="x", company=self.a, role=User.Role.BRANCH_MANAGER, branch=self.ua2.branch)
         self.client.force_login(m)
@@ -957,3 +956,21 @@ class RotationOrder(TestCase):
         self.assertEqual(self.client.get(reverse("file", args=[doc.attachments.get().pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("document_order", args=[doc.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("doc_settings")).status_code, 403)
+
+    def test_hire_and_dismissal_make_orders_too(self):
+        self.client.post(reverse("doc_settings"), {"signer_name": "Kamolov Sh.", f"employer_{self.ua2.branch.pk}": "YaTT Ikkinchi"})
+        r = self.client.post(reverse("hire"), {"last_name": "Yangiyeva", "first_name": "Lola", "phone": "+998 90 555 44 33", "unit": self.ua2.pk, "date": "2026-12-30", "probation": "3d", "salary": "2500000"})
+        doc = HRDocument.objects.filter(kind="hire").latest("pk")
+        self.assertRedirects(r, reverse("document", args=[doc.pk]))
+        t = self.text(bytes(doc.attachments.get().data))
+        for part in ("Ishga qabul qilish", "Yangiyeva Lola", "30.12.2026", "Filial 2", "YaTT Ikkinchi", "Sotuvchi", "2 500 000 so‘m", "3 kun", "Kamolov Sh."):
+            self.assertIn(part, t)
+        self.assertNotIn("{", t)
+        r = self.client.post(reverse("dismiss", args=[doc.employee_id]), {"date": "2026-12-31", "reason": "O‘z xohishi bilan"})
+        out = HRDocument.objects.get(kind="dismissal")
+        self.assertRedirects(r, reverse("document", args=[out.pk]))
+        t = self.text(bytes(out.attachments.get().data))
+        for part in ("bekor qilish", "Yangiyeva Lola", "31.12.2026", "Filial 2", "YaTT Ikkinchi", "Sotuvchi", "O‘z xohishi bilan", "Kamolov Sh."):
+            self.assertIn(part, t)
+        self.assertNotIn("{", t)
+        self.assertNotIn(reverse("rotation") + '"', self.client.get(reverse("employees")).content.decode())

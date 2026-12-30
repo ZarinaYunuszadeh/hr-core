@@ -1,9 +1,18 @@
 {% extends "core/base.html" %}{% load hrl %}{% block body %}
-<h1>{% t "Реквизиты для документов" %}</h1><p class="sub">{% t "Заполните один раз: программа сама подставит это в приказы." %}</p>
-<form method="post" enctype="multipart/form-data" class="f">{% csrf_token %}{{ form.as_p }}<div class="ac"><button class="btn p">{% t "Записать" %}</button></div></form>
-<div class="grp" style="margin-top:16px;max-width:980px"><h3>{% t "Шаблон приказа о переводе (ротация)" %}</h3>
-<p>{% if own %}{% t "Сейчас используется ваш загруженный шаблон." %}{% else %}{% t "Сейчас используется встроенный шаблон." %}{% endif %} {% t "При каждом переводе программа заполняет его данными сотрудника и кладёт готовый приказ во вложения документа." %}</p>
-<div class="ac"><a class="btn" href="{% url 'doc_settings_template' %}">{% t "Скачать текущий шаблон" %}</a>{% if own %}<form method="post" style="margin:0">{% csrf_token %}<button class="btn" name="reset" value="1">{% t "Вернуть встроенный шаблон" %}</button></form>{% endif %}</div>
-<p class="mut">{% t "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл выше." %}</p>
-<p class="flds">{% for f in fields %}<code>{{ "{" }}{{ f }}{{ "}" }}</code> {% endfor %}</p></div>
+<h1>{% t "Настройка приказов" %}</h1><p class="sub">{% t "Заполните один раз. Дальше при приёме, ротации и увольнении программа сама готовит приказ в Word." %}</p>
+<form method="post" enctype="multipart/form-data" class="oset">{% csrf_token %}
+{% if form.errors %}<div class="msg err">{% for f in form %}{% for e in f.errors %}<div>{{ e }}</div>{% endfor %}{% endfor %}</div>{% endif %}
+<section class="ocard"><div class="ohead"><span class="onum">1</span><div><h3>{% t "Подпись" %}</h3><p>{% t "Это имя стоит в приказе рядом с подписью руководителя." %}</p></div></div>
+<div class="orow"><label for="{{ form.signer_name.id_for_label }}">{{ form.signer_name.label }}</label>{{ form.signer_name }}</div></section>
+<section class="ocard"><div class="ohead"><span class="onum">2</span><div><h3>{% t "Работодатель по филиалам" %}</h3><p>{% t "От чьего имени оформлен сотрудник в каждом филиале. Если поле пустое, в приказе останется прочерк." %}</p></div></div>
+{% for b, f in employers %}<div class="orow"><label for="{{ f.id_for_label }}">{{ b.name }}</label>{{ f }}</div>{% endfor %}</section>
+<section class="ocard"><div class="ohead"><span class="onum">3</span><div><h3>{% t "Шаблоны приказов" %}</h3><p>{% t "Встроенные шаблоны уже работают. Свой шаблон нужен, только если хотите другой текст." %}</p></div></div>
+{% for o in orders %}<div class="otpl"><div class="otn"><b>{{ o.title }}</b><small>{{ o.hint }}</small></div>
+<span class="chipx {% if o.own %}own{% endif %}">{% if o.own %}{% t "ваш шаблон" %}{% else %}{% t "встроенный" %}{% endif %}</span>
+<div class="otb"><a class="btn sm" href="{% url 'doc_settings_template' o.kind %}">{% t "Скачать" %}</a><label class="btn sm">{% t "Загрузить свой" %}{{ o.field }}</label>{% if o.own %}<button class="btn sm" name="reset" value="{{ o.kind }}" formnovalidate>{% t "Вернуть встроенный" %}</button>{% endif %}</div>
+<div class="ofn" hidden></div>
+<details class="ofl"><summary>{% t "Поля шаблона" %}</summary><p>{% for f in o.fields %}<code>{{ "{" }}{{ f }}{{ "}" }}</code> {% endfor %}</p></details></div>{% endfor %}
+<p class="mut" style="margin:12px 0 0">{% t "Чтобы изменить шаблон: скачайте его, поправьте текст в Word, поля в фигурных скобках не меняйте, и загрузите файл." %}</p></section>
+<div class="ac"><button class="btn p">{% t "Записать" %}</button><a class="btn" href="{% url 'documents' %}">{% t "← К журналу" %}</a></div></form>
+<script>document.querySelectorAll('.tfile').forEach(function(i){i.addEventListener('change',function(){var b=i.closest('.otpl').querySelector('.ofn');b.hidden=!i.files.length;b.textContent=i.files.length?i.files[0].name+' — {% t "будет загружен после «Записать»" %}':''})});</script>
 {% endblock %}
