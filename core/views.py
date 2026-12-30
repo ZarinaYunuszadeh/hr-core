@@ -206,6 +206,7 @@ def staff(request):
         ppl = people.get(x.pk, [])
         x.occ, x.vac = len(ppl), max(0, x.units - len(ppl))
         x.all_names = ", ".join(f"{e.last_name} {e.first_name}" for e in ppl)
+        x.people = ppl
         x.fund = (x.salary or 0) * x.units
         if only_vac and not x.vac:
             continue
