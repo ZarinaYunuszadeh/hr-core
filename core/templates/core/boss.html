@@ -46,8 +46,8 @@
 {% if r.partial %}<p class="note" style="margin:-6px 0 12px">{% t "Месяц ещё идёт: данные на" %} {{ r.upto|date:"d.m.Y" }}.</p>{% endif %}
 
 <div class="bz-hero">
-<div class="bz-loss"><span>{% t "Потери месяца из-за кадровых причин" %}</span><b>{{ r.total|money }} <small>{% t "сум" %}</small></b>
-<em>{% if loss_text %}{{ loss_text }}{% elif not r.total %}{% t "Потерь по введённым данным нет" %}{% else %}{% t "Введите выручку месяца, чтобы увидеть долю потерь" %}{% endif %}</em>
+<div class="bz-loss"><span>{% t "Потери месяца из-за кадровых причин" %}</span><b>{% if r.incomplete and not r.total %}—{% else %}{{ r.total|money }} <small>{% t "сум" %}</small>{% endif %}</b>
+<em>{% if r.incomplete %}{% t "Расчёт неполный: не хватает данных, ниже отмечено каких" %}{% elif loss_text %}{{ loss_text }}{% elif not r.total %}{% t "Потерь по введённым данным нет" %}{% else %}{% t "Введите выручку месяца, чтобы увидеть долю потерь" %}{% endif %}</em>
 {% if delta %}<span class="dlt">{% if delta > 0 %}▲ +{{ delta_abs|money }}{% else %}▼ −{{ delta_abs|money }}{% endif %} {% t "к прошлому месяцу" %}</span>{% endif %}</div>
 <div class="bz-eff"><span>{% t "Ожидаемый эффект плана действий" %}</span>{% if r.effect %}<b>+{{ r.effect|money }} {% t "сум" %}</b><em>{% t "в месяц" %} · {% t "за год" %} +{{ r.effect_year|money }}</em>{% else %}<b style="color:var(--mut)">—</b><em>{% t "План действий ещё не заполнен" %}</em>{% endif %}</div>
 </div>

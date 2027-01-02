@@ -1282,6 +1282,9 @@ class BossPanel(TestCase):
         r = biz.month_report(self.c, 2026, 12, today=date(2027, 1, 5))
         self.assertIsNone(r["losses"][1]["sum"])
         self.assertIsNone(r["payroll_share"])
+        self.assertTrue(r["incomplete"])
+        self.client.force_login(self.hr)
+        self.assertNotContains(self.client.get(reverse("boss") + "?m=2026-12"), "Потерь по введённым данным нет")
 
     def test_page_and_access(self):
         self.client.force_login(self.hr)

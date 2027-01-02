@@ -109,7 +109,7 @@ def month_report(company, year, month, today=None):
         "revenue": revenue, "margin": margin,
         "payroll_share": round(payroll / revenue * 100, 1) if payroll and revenue else None,
         "rev_per_emp": round(revenue / avg_n) if revenue and avg_n else None,
-        "losses": losses, "total": total, "vac_days": vac_days, "vac_rows": vac_rows[:5],
+        "losses": losses, "total": total, "incomplete": any(x["sum"] is None for x in losses), "vac_days": vac_days, "vac_rows": vac_rows[:5],
         "plan": plan, "effect": effect, "effect_year": effect * 12,
         "loss_share": round(total / revenue * 100, 1) if revenue and total else None,
     }
