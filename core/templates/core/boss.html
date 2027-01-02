@@ -83,7 +83,6 @@
 <div class="bz-li"><span>{% t "На конец месяца" %}</span><b>{{ r.end_n }}</b></div>
 <div class="bz-li"><span>{% t "Средний оклад" %}</span><b>{% if r.avg_pay %}{{ r.avg_pay|money }}{% else %}—{% endif %}</b></div>
 <div class="bz-li"><span>{% t "Рабочее место в месяц" %}</span><b>{% if r.place_month %}{{ r.place_month|money }}{% else %}—{% endif %}</b></div>
-{% if r.vac_rows %}<p class="bz-fh">{% t "Дольше всего пустовали" %}</p>{% for v in r.vac_rows %}<div class="bz-li"><span>{{ v.unit.position }} · {{ v.unit.branch }}</span><b>{{ v.days }} {% t "дн." %}</b></div>{% endfor %}{% endif %}
 {% if r.other_cur %}<p class="note">{% t "Оклады в валюте в расчёт не включены:" %} {{ r.other_cur }}</p>{% endif %}</div>
 </div>
 
