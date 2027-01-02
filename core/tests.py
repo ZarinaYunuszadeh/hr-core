@@ -1337,6 +1337,22 @@ class BossPanel(TestCase):
         self.client.force_login(self.hr)
         self.assertContains(self.client.get(reverse("boss") + "?m=2026-12"), "100 000 000")
 
+    def test_seller_norm_shows_and_saves(self):
+        from .models import BizSettings
+        self.client.force_login(self.hr)
+        # норма не задана — блока нет
+        self.assertNotContains(self.client.get(reverse("boss") + "?m=2026-12"), "norm-ok-26")
+        BizSettings.objects.update_or_create(company=self.c, defaults={"norm_checks": 26, "norm_sales": 8_000_000, "norm_avg_check": 308_000, "norm_upt": "2.7", "norm_traffic": 26})
+        html = self.client.get(reverse("boss") + "?m=2026-12").content.decode()
+        self.assertIn("8 000 000", html)   # норма продаж/день отображается
+        self.assertIn("2.7", html) if "2.7" in html else self.assertIn("2,7", html)
+        # сохранение через форму
+        self.client.post(reverse("boss") + "?m=2026-12", {"revenue": "1", "margin_pct": "30", "norm_checks": "30", "norm_upt": "3,1", "norm_traffic": "28"})
+        st = BizSettings.objects.get(company=self.c)
+        self.assertEqual(st.norm_checks, 30)
+        self.assertEqual(str(st.norm_upt), "3.1")
+        self.assertEqual(st.norm_traffic, 28)
+
 
 class SalaryList(TestCase):
     def setUp(self):

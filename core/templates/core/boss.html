@@ -42,6 +42,9 @@
 .bz-ft th,.bz-ft td{padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
 .bz-ft th{color:var(--mut);font-weight:600;text-align:left}.bz-ft td.r,.bz-ft th.r{text-align:right}
 .bz-ft td.nm{font-weight:600}.bz-ft tfoot td{font-weight:700;border-top:2px solid var(--line);background:var(--foam)}
+.bz-ng{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 6px}
+.bz-nb{background:var(--ink);color:#fff;border-radius:14px;padding:14px 22px;min-width:130px}
+.bz-nb span{font-size:12px;opacity:.85;display:block}.bz-nb b{font-size:26px;font-weight:700;display:block;margin-top:4px}
 @media(max-width:900px){.bz-hero,.bz-two{grid-template-columns:1fr}.bz-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.bz-loss b{font-size:34px}}
 @media print{.bz-form,.bz-nav a,.bz-nav span.ar,.bz-top .btn{display:none!important}.bz-loss{background:#0E9AA7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bz-card,.bz-eff{box-shadow:none;border:1px solid #ddd}}
 </style>
@@ -70,6 +73,16 @@
 <tfoot><tr><td class="nm">{% t "Всего / в среднем" %}</td><td class="r">{{ fr.summary.revenue|money }}</td><td class="r">{% if fr.summary.margin != None %}{{ fr.summary.margin }}%{% else %}—{% endif %}</td><td class="r">{{ fr.summary.checks|money }}</td><td class="r">{% if fr.summary.avg_check %}{{ fr.summary.avg_check|money }}{% else %}—{% endif %}</td><td class="r">{{ fr.summary.kons }}</td><td class="r">{% if fr.summary.chek_per_kons %}{{ fr.summary.chek_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.rev_per_kons %}{{ fr.summary.rev_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.rev_per_pay %}{{ fr.summary.rev_per_pay }}×{% else %}—{% endif %}</td></tr></tfoot>
 </table></div>
 <p class="note">{% t "Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум реальной оплаты консультантов (оклад + 1% бонус от продаж); допущений нет." %}</p></div>{% endif %}
+
+{% if r.s.norm_checks %}<div class="bz-card" style="margin-bottom:16px"><h2>{% t "Норма продавца — в день" %}</h2>
+<p class="sub">{% t "Стандарт по сильным продавцам, из реальных продаж. Каждый продавец стремится к этому уровню." %}</p>
+<div class="bz-ng">
+<div class="bz-nb"><span>{% t "Чеков / день" %}</span><b>{{ r.s.norm_checks }}</b></div>
+<div class="bz-nb"><span>{% t "Продажи / день" %}</span><b>{{ r.s.norm_sales|money }}</b></div>
+<div class="bz-nb"><span>{% t "Средний чек" %}</span><b>{{ r.s.norm_avg_check|money }}</b></div>
+<div class="bz-nb"><span>{% t "UPT (единиц в чеке)" %}</span><b>{{ r.s.norm_upt }}</b></div>
+</div>
+{% if r.s.norm_traffic %}<p class="note">{% t "Нагрузка: не более" %} {{ r.s.norm_traffic }} {% t "посетителей на 1 продавца в день — чтобы конверсия была не ниже 40%." %}</p>{% endif %}</div>{% endif %}
 
 <div class="bz-two">
 <div class="bz-card"><h2>{% t "Где теряются деньги" %}</h2>
@@ -120,6 +133,14 @@
 <label>{% t "Дней наставника на новичка" %}<input type="text" inputmode="numeric" name="mentor_days" value="{{ r.s.mentor_days }}"></label>
 <label>{% t "Недоработка новичка в 1-й месяц, %" %}<input type="text" inputmode="numeric" name="ramp_pct" value="{{ r.s.ramp_pct }}"></label>
 <label>{% t "Оформление ухода, сум" %}<input type="text" inputmode="numeric" name="offboard_cost" class="bz-n" value="{{ r.s.offboard_cost|default:"" }}"></label>
+</div>
+<p class="bz-fh">{% t "Норма продавца в день" %}</p>
+<div class="bz-fg">
+<label>{% t "Чеков / день" %}<input type="text" inputmode="numeric" name="norm_checks" value="{{ r.s.norm_checks|default:"" }}"></label>
+<label>{% t "Продажи / день, сум" %}<input type="text" inputmode="numeric" name="norm_sales" class="bz-n" value="{{ r.s.norm_sales|default:"" }}"></label>
+<label>{% t "Средний чек, сум" %}<input type="text" inputmode="numeric" name="norm_avg_check" class="bz-n" value="{{ r.s.norm_avg_check|default:"" }}"></label>
+<label>{% t "UPT (единиц в чеке)" %}<input type="text" inputmode="text" name="norm_upt" value="{{ r.s.norm_upt }}"></label>
+<label>{% t "Посетителей на 1 продавца" %}<input type="text" inputmode="numeric" name="norm_traffic" value="{{ r.s.norm_traffic|default:"" }}"></label>
 </div>
 <button class="btn p">{% t "Сохранить" %}</button>
 <p class="note">{% t "Приёмы, увольнения, штат и оклады программа берёт сама из кадровых документов. Здесь вводится только то, чего в кадровом учёте нет." %}</p>

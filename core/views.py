@@ -1455,6 +1455,7 @@ def boss(request):
     """Панель руководителя: одна страница о том, сколько денег компания теряет из-за кадровых причин и что с этим делать."""
     from django.core.exceptions import PermissionDenied
     from django.utils import timezone
+    from decimal import Decimal
     u = request.user
     company = scope.company_of(u)
     if not u.sees_whole_company:
@@ -1488,6 +1489,14 @@ def boss(request):
         st.mentor_days = _num(P.get("mentor_days"), 90) or 0
         st.ramp_pct = _num(P.get("ramp_pct"), 100) or 0
         st.offboard_cost = _num(P.get("offboard_cost")) or 0
+        st.norm_checks = _num(P.get("norm_checks"), 1000) or 0
+        st.norm_sales = _num(P.get("norm_sales")) or 0
+        st.norm_avg_check = _num(P.get("norm_avg_check")) or 0
+        st.norm_traffic = _num(P.get("norm_traffic"), 1000) or 0
+        try:
+            st.norm_upt = Decimal((P.get("norm_upt") or "0").replace(",", ".").strip() or "0")
+        except (ArithmeticError, ValueError):
+            st.norm_upt = 0
         st.save()
         for b in biz.sales_branches(company):
             rev = _num(P.get(f"frev_{b.pk}"))

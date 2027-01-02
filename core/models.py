@@ -480,6 +480,12 @@ class BizSettings(CompanyOwned):
     mentor_days = models.PositiveSmallIntegerField(default=10)  # дней наставника на обучение новичка
     ramp_pct = models.PositiveSmallIntegerField(default=50)  # на сколько процентов новичок недорабатывает в первый месяц
     offboard_cost = models.PositiveBigIntegerField(default=0)  # расчёт и документы при увольнении
+    # Норма продавца в день (стандарт по сильным продавцам); 0 = не задано, блок не показывается
+    norm_checks = models.PositiveSmallIntegerField(default=0)  # чеков в день
+    norm_sales = models.PositiveBigIntegerField(default=0)  # продажи в день, сум
+    norm_avg_check = models.PositiveBigIntegerField(default=0)  # средний чек, сум
+    norm_upt = models.DecimalField(max_digits=4, decimal_places=1, default=0)  # единиц в чеке (UPT)
+    norm_traffic = models.PositiveSmallIntegerField(default=0)  # посетителей на 1 продавца в день (для конверсии >=40%)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["company"], name="uniq_bizsettings_company")]
