@@ -221,13 +221,10 @@ def trend(company, year, month, n=6, today=None):
 def insights(r, prev):
     """Два-три вывода простым языком: что в цифрах месяца требует внимания."""
     out = []
-    lv, ea = len(r["leavers"]), len(r["early"])
-    if lv and ea * 2 >= lv:
-        out.append(("early", {"a": ea, "b": lv}))
-    if r["turnover"] is not None and prev["turnover"] is not None and r["turnover"] > prev["turnover"] and lv:
+    lv = len(r["leavers"])
+    # «текучесть выросла» показываем только при реальной базе прошлого месяца (>0), иначе «с 0%» вводит в заблуждение
+    if r["turnover"] and prev["turnover"] and r["turnover"] > prev["turnover"] and lv:
         out.append(("turnover_up", {"a": prev["turnover"], "b": r["turnover"]}))
-    if r["vac_days"] and r["losses"][1]["sum"]:
-        out.append(("vacancy", {"a": r["vac_days"]}))
     if r["payroll_share"] is not None and prev["payroll_share"] is not None and r["payroll_share"] > prev["payroll_share"]:
         out.append(("payroll_up", {"a": prev["payroll_share"], "b": r["payroll_share"]}))
     if r["gap"] > 0 and not r["future"]:
