@@ -58,6 +58,7 @@ urlpatterns = [
     path("recruiting/<int:pk>/hire/", views.candidate_accept, name="candidate_accept"),
     path("apply/<slug:slug>/", views.apply, name="apply"),
     path("reports/", views.reports, name="reports"),
+    path("boss/", views.boss, name="boss"),
     path("audit/", views.audit, name="audit"),
     path("section/<str:key>/", views.planned, name="planned"),
 ]

@@ -470,3 +470,31 @@ class CandidateEvent(CompanyOwned):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+class BizSettings(CompanyOwned):
+    """Допущения для расчёта потерь в панели руководителя. Одна запись на компанию."""
+    oncost_pct = models.PositiveSmallIntegerField(default=30)  # расходы на рабочее место сверх оклада: налоги, питание, форма, аренда
+    work_days = models.PositiveSmallIntegerField(default=26)  # рабочих дней в месяце
+    hire_cost = models.PositiveBigIntegerField(default=0)  # реклама вакансии и время рекрутера на одного принятого
+    mentor_days = models.PositiveSmallIntegerField(default=10)  # дней наставника на обучение новичка
+    ramp_pct = models.PositiveSmallIntegerField(default=50)  # на сколько процентов новичок недорабатывает в первый месяц
+    offboard_cost = models.PositiveBigIntegerField(default=0)  # расчёт и документы при увольнении
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company"], name="uniq_bizsettings_company")]
+
+
+class BizMonth(CompanyOwned):
+    """Данные месяца, которых нет в кадровом учёте: выручка, маржа, неотработанные дни, план действий."""
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField()
+    revenue = models.PositiveBigIntegerField(null=True, blank=True)
+    margin_pct = models.PositiveSmallIntegerField(null=True, blank=True)
+    unworked_days = models.PositiveIntegerField(default=0)  # оплаченные, но не отработанные человеко-дни
+    overtime_cost = models.PositiveBigIntegerField(default=0)  # переработки и штрафы
+    plan = models.JSONField(default=list, blank=True)  # [{what, when, effect}]
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "year", "month"], name="uniq_bizmonth")]

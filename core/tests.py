@@ -1246,3 +1246,61 @@ class HomeBirthdays(TestCase):
         self.client.force_login(self.hra)
         self.client.post(reverse("greeting"), {"sms": "off"})
         self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class BossPanel(TestCase):
+    """Панель руководителя: кадровые события месяца в деньгах."""
+
+    def setUp(self):
+        from .models import BizMonth, BizSettings
+        self.c, self.u, self.u2, self.hr = make_company("boss", units=3)
+        self.u.salary = 2_600_000
+        self.u.save()
+        BizSettings.objects.create(company=self.c, oncost_pct=0, work_days=26, hire_cost=400_000, mentor_days=10, ramp_pct=50, offboard_cost=100_000)
+        BizMonth.objects.create(company=self.c, year=2026, month=12, revenue=310_000_000, margin_pct=30, unworked_days=4, overtime_cost=500_000)
+        self.a = hire(self.c, self.u, self.hr, "Aliyeva")
+        self.b = hire(self.c, self.u, self.hr, "Valiyeva")
+        HRDocument(company=self.c, number=HRDocument.next_number(self.c), kind="dismissal", date=date(2026, 12, 20), employee=self.b, reason="x", author=self.hr).post()
+
+    def test_numbers(self):
+        from . import biz
+        r = biz.month_report(self.c, 2026, 12, today=date(2027, 1, 5))
+        self.assertEqual((len(r["hires"]), len(r["leavers"]), len(r["early"])), (2, 1, 1))
+        self.assertEqual((r["start_n"], r["end_n"], r["plan_units"]), (2, 1, 4))
+        # замена: 400 000 + 10 дней × 100 000 + 50% × 2 600 000 + 100 000
+        self.assertEqual(r["losses"][0]["sum"], 2_800_000)
+        # пустые места: третья ставка весь месяц (31), вторая с 21 по 31 (11), второй филиал весь месяц (31)
+        self.assertEqual(r["vac_days"], 73)
+        self.assertEqual(r["losses"][1]["sum"], round(310_000_000 / 31 / 4 * 0.3 * 73))
+        self.assertEqual(r["losses"][2]["sum"], 400_000)
+        self.assertEqual(r["total"], 2_800_000 + r["losses"][1]["sum"] + 400_000 + 500_000)
+
+    def test_missing_data_is_not_zero(self):
+        from . import biz
+        from .models import BizMonth
+        BizMonth.objects.filter(company=self.c).update(revenue=None)
+        r = biz.month_report(self.c, 2026, 12, today=date(2027, 1, 5))
+        self.assertIsNone(r["losses"][1]["sum"])
+        self.assertIsNone(r["payroll_share"])
+
+    def test_page_and_access(self):
+        self.client.force_login(self.hr)
+        resp = self.client.get(reverse("boss") + "?m=2026-12")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "2 800 000")
+        emp = User.objects.create_user("boss_emp", password="x", company=self.c, role=User.Role.EMPLOYEE)
+        self.client.force_login(emp)
+        self.assertEqual(self.client.get(reverse("boss")).status_code, 403)
+
+    def test_save_and_other_company_untouched(self):
+        from .models import BizMonth
+        c2, _u, _u2, hr2 = make_company("boss2")
+        self.client.force_login(hr2)
+        self.client.post(reverse("boss") + "?m=2026-12", {"revenue": "120 000 000", "margin_pct": "25", "what": ["Grafikni qayta tuzish", ""], "when": ["yanvar", ""], "effect": ["3 000 000", ""], "work_days": "26"})
+        bm = BizMonth.objects.get(company=c2, year=2026, month=12)
+        self.assertEqual((bm.revenue, bm.margin_pct, bm.plan), (120_000_000, 25, [{"what": "Grafikni qayta tuzish", "when": "yanvar", "effect": 3_000_000}]))
+        self.assertEqual(BizMonth.objects.get(company=self.c, year=2026, month=12).revenue, 310_000_000)
+        director = User.objects.create_user("boss_dir", password="x", company=c2, role=User.Role.DIRECTOR)
+        self.client.force_login(director)
+        self.assertEqual(self.client.get(reverse("boss") + "?m=2026-12").status_code, 200)
+        self.assertEqual(self.client.post(reverse("boss") + "?m=2026-12", {"revenue": "1"}).status_code, 403)

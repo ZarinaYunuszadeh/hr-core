@@ -16,6 +16,8 @@ from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, Posi
 from .models import Candidate, CandidateEvent
 from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
 from .models import Company, GreetingLog, Holiday
+from .models import BizMonth, BizSettings
+from . import biz
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
 PLANNED = {
@@ -1424,6 +1426,96 @@ def reports(request):
         g["deps"][-1]["rows"].append(e)
         g["n"] += 1
     return render(request, "core/reports.html", {"groups": groups, "total": len(emps)})
+
+
+BIZ_MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"]
+BIZ_LOSS = {
+    "turnover": ("Текучесть: замена ушедших", "%(n)s чел. × %(one)s сум на одну замену", "Нужны оклады сотрудников"),
+    "vacancy": ("Простой вакансий", "%(n)s дн. без сотрудника × %(one)s сум валовой прибыли на место в день", "Нужны выручка и маржа месяца"),
+    "unworked": ("Оплаченные, но не отработанные дни", "%(n)s дн. × %(one)s сум (стоимость рабочего места в день)", "Нужны оклады сотрудников"),
+    "overtime": ("Переработки и штрафы", "", ""),
+}
+BIZ_INSIGHT = {
+    "early": "%(a)s из %(b)s ушедших проработали меньше 90 дней. Причина чаще в подборе или в первых днях работы: проверьте, кого берём и как вводим в должность.",
+    "turnover_up": "Текучесть выросла: %(a)s%% → %(b)s%%. Стоит разобрать причины ухода по каждому случаю.",
+    "vacancy": "Штатные места простояли пустыми %(a)s человеко-дней. Каждый такой день — непроданный товар и перегруз остальных.",
+    "payroll_up": "Доля расходов на персонал в выручке выросла: %(a)s%% → %(b)s%%. Расходы на людей растут быстрее продаж.",
+    "gap": "До штатного расписания не хватает %(a)s чел.",
+    "no_revenue": "Выручка месяца не введена: часть потерь и доля расходов на персонал не посчитаны.",
+}
+
+
+def _num(v, top=10 ** 13):
+    d = "".join(ch for ch in str(v or "") if ch.isdigit())
+    return min(int(d), top) if d else None
+
+
+@login_required
+def boss(request):
+    """Панель руководителя: одна страница о том, сколько денег компания теряет из-за кадровых причин и что с этим делать."""
+    from django.core.exceptions import PermissionDenied
+    from django.utils import timezone
+    u = request.user
+    company = scope.company_of(u)
+    if not u.sees_whole_company:
+        raise PermissionDenied(_("Раздел доступен руководству и HR."))
+    today = timezone.localdate()
+    y, m = today.year, today.month
+    raw = request.GET.get("m", "")
+    if len(raw) == 7 and raw[:4].isdigit() and raw[5:].isdigit() and 1 <= int(raw[5:]) <= 12 and 2000 <= int(raw[:4]) <= 2100:
+        y, m = int(raw[:4]), int(raw[5:])
+    here = f"{reverse('boss')}?m={y}-{m:02d}"
+    if request.method == "POST":
+        scope.require_hr(u)
+        P = request.POST
+        bm, _c = BizMonth.objects.get_or_create(company=company, year=y, month=m)
+        bm.revenue = _num(P.get("revenue"))
+        mg = _num(P.get("margin_pct"), 100)
+        bm.margin_pct = mg if mg else None
+        bm.unworked_days = _num(P.get("unworked_days"), 100000) or 0
+        bm.overtime_cost = _num(P.get("overtime_cost")) or 0
+        plan = []
+        for w, when, eff in zip(P.getlist("what"), P.getlist("when"), P.getlist("effect")):
+            w = " ".join(w.split())[:200]
+            if w:
+                plan.append({"what": w, "when": " ".join(when.split())[:60], "effect": _num(eff) or 0})
+        bm.plan = plan[:8]
+        bm.save()
+        st, _c = BizSettings.objects.get_or_create(company=company)
+        st.oncost_pct = _num(P.get("oncost_pct"), 300) or 0
+        st.work_days = min(max(_num(P.get("work_days"), 31) or 26, 1), 31)
+        st.hire_cost = _num(P.get("hire_cost")) or 0
+        st.mentor_days = _num(P.get("mentor_days"), 90) or 0
+        st.ramp_pct = _num(P.get("ramp_pct"), 100) or 0
+        st.offboard_cost = _num(P.get("offboard_cost")) or 0
+        st.save()
+        AuditLog.objects.create(company=company, user=u, action="settings", target=_("Панель руководителя"), details=f"{m:02d}.{y}")
+        messages.success(request, _("Данные месяца сохранены"))
+        return redirect(here)
+    r = biz.month_report(company, y, m, today)
+    py, pm = biz.shift(y, m, -1)
+    ny, nm = biz.shift(y, m, 1)
+    prev = biz.month_report(company, py, pm, today)
+    for x in r["losses"]:
+        title, how, need = BIZ_LOSS[x["key"]]
+        x["title"] = _(title)
+        x["how"] = _(how) % {"n": x["n"], "one": f"{x['one']:,}".replace(",", " ")} if how and x["one"] is not None and x["n"] else ""
+        x["need"] = _(need) if x["sum"] is None else ""
+    from django.utils import formats
+    loc = lambda v: formats.number_format(v, 1) if isinstance(v, float) else v
+    delta = r["total"] - prev["total"] if prev["total"] else None
+    tr = biz.trend(company, y, m, 6, today)
+    for x in tr:
+        x["name"] = _(MONTHS[x["m"] - 1])
+        x["short"] = f"{formats.number_format(x['total'] / 1e6, 1)} {_('млн')}" if x["total"] else ""
+    rows = list(r["plan"]) + [{"what": "", "when": "", "effect": ""}] * max(0, 4 - len(r["plan"]))
+    return render(request, "core/boss.html", {
+        "r": r, "prev": prev, "delta": delta, "delta_abs": abs(delta) if delta else 0, "month_name": _(BIZ_MONTHS[m - 1]), "here": here,
+        "prev_url": f"{reverse('boss')}?m={py}-{pm:02d}", "next_url": f"{reverse('boss')}?m={ny}-{nm:02d}" if (ny, nm) <= (today.year, today.month) else "",
+        "insights": [_(BIZ_INSIGHT[k]) % {a: loc(b) for a, b in v.items()} for k, v in biz.insights(r, prev)],
+        "trend": tr, "loss_text": _("Это %(p)s%% от выручки месяца") % {"p": loc(r["loss_share"])} if r["loss_share"] else "",
+        "rows": rows, "can_edit": u.can_edit_hr,
+    })
 
 
 @login_required

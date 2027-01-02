@@ -1,0 +1,111 @@
+{% extends "core/base.html" %}{% load hrl %}{% block body %}
+<style>
+.bz-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.bz-top h1{margin:0}.bz-top p{margin:4px 0 0;color:var(--mut)}
+.bz-nav{display:flex;align-items:center;gap:8px}.bz-nav b{font:600 16px Manrope,sans-serif;min-width:150px;text-align:center}
+.bz-nav a.ar,.bz-nav span.ar{width:36px;height:36px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:#fff;box-shadow:inset 0 0 0 1px #CDEFF1;text-decoration:none;font-size:18px;color:var(--pd)}
+.bz-nav span.ar{opacity:.35}
+.bz-hero{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+.bz-loss{border-radius:22px;padding:24px 26px;color:#fff;background:linear-gradient(135deg,#0A6F7A,#0E9AA7 55%,#19B8C6);box-shadow:0 22px 40px -22px rgba(14,90,100,.6);position:relative;overflow:hidden}
+.bz-loss:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.10)}
+.bz-loss span{display:block;font-size:14px;opacity:.9}.bz-loss b{display:block;font:600 44px/1.1 Manrope,sans-serif;letter-spacing:-.03em;margin:8px 0 6px}
+.bz-loss b small{font:400 18px Inter,sans-serif;opacity:.85}.bz-loss em{font-style:normal;font-size:13.5px;opacity:.92;display:block;position:relative;z-index:1}
+.bz-loss .dlt{display:inline-block;margin-top:10px;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 12px;font-size:13px}
+.bz-eff{border-radius:22px;padding:24px 26px;background:#fff;box-shadow:var(--sh);display:flex;flex-direction:column;justify-content:center}
+.bz-eff span{color:var(--mut);font-size:14px}.bz-eff b{font:600 30px/1.15 Manrope,sans-serif;letter-spacing:-.02em;color:var(--ok);margin:8px 0 4px}.bz-eff em{font-style:normal;color:var(--mut);font-size:13px}
+.bz-two{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+.bz-card{background:var(--card);border-radius:20px;padding:20px 22px;box-shadow:var(--sh)}
+.bz-card h2{margin:0 0 14px}
+.bz-row{padding:12px 0;border-top:1px solid var(--line)}.bz-row:first-of-type{border-top:0;padding-top:0}
+.bz-row .hd{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.bz-row .hd b{font-weight:600}.bz-row .hd i{font-style:normal;font:600 16px Manrope,sans-serif;white-space:nowrap}
+.bz-bar{height:8px;border-radius:99px;background:var(--foam);margin:8px 0 6px;overflow:hidden}.bz-bar u{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--coral),var(--sand))}
+.bz-row small{color:var(--mut);font-size:12.5px}.bz-row .need{color:#A0651A;background:#FFF1DC;border-radius:8px;padding:2px 8px;font-size:12.5px}
+.bz-mv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.bz-mv div{background:#fff;border-radius:14px;padding:12px;box-shadow:inset 0 0 0 1px var(--line);text-align:center}
+.bz-mv b{display:block;font:600 24px Manrope,sans-serif}.bz-mv span{font-size:12.5px;color:var(--mut)}.bz-mv .bad b{color:var(--bad)}.bz-mv .ok b{color:var(--ok)}
+.bz-li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed var(--line);font-size:13.5px}.bz-li:first-of-type{border-top:0}
+.bz-ins{margin:0;padding:0;list-style:none}.bz-ins li{padding:10px 0 10px 28px;border-top:1px solid var(--line);position:relative}.bz-ins li:first-child{border-top:0}
+.bz-ins li:before{content:"";position:absolute;left:4px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--sand);box-shadow:0 0 0 4px #FFF1DC}
+.bz-tr{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end;height:150px}
+.bz-tr div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px}
+.bz-tr u{display:block;width:70%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--p2),var(--p));min-height:3px}
+.bz-tr .cur u{background:linear-gradient(180deg,var(--sand),var(--coral))}.bz-tr span{font-size:12px;color:var(--mut)}.bz-tr i{font-style:normal;font-size:11.5px;color:var(--ink);white-space:nowrap}
+.bz-plan td,.bz-plan th{padding:9px 12px}.bz-plan td.r,.bz-plan th.r{text-align:right;white-space:nowrap}
+.bz-form summary{cursor:pointer;font:600 16px Manrope,sans-serif;list-style:none}.bz-form summary::-webkit-details-marker{display:none}
+.bz-form summary:after{content:"▾";margin-left:8px;color:var(--mut)}.bz-form[open] summary{margin-bottom:14px}
+.bz-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;margin-bottom:14px}
+.bz-fg label{display:block;font-size:12.5px;color:var(--mut)}.bz-fg input{width:100%;margin-top:4px}
+.bz-fh{font:600 13.5px Manrope,sans-serif;margin:16px 0 8px;color:var(--ink)}
+.bz-pr{display:grid;grid-template-columns:3fr 1.2fr 1.4fr;gap:10px;margin-bottom:8px}.bz-pr input{width:100%}
+.bz-empty{color:var(--mut);padding:6px 0}
+@media(max-width:900px){.bz-hero,.bz-two{grid-template-columns:1fr}.bz-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.bz-loss b{font-size:34px}}
+@media print{.bz-form,.bz-nav a,.bz-nav span.ar,.bz-top .btn{display:none!important}.bz-loss{background:#0E9AA7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bz-card,.bz-eff{box-shadow:none;border:1px solid #ddd}}
+</style>
+<div class="bz-top"><div><h1>{% t "Панель руководителя" %}</h1><p>{% t "Сколько денег уходит из-за кадровых причин и что с этим делаем" %}</p></div>
+<div class="bz-nav"><a class="ar" href="{{ prev_url }}" aria-label="{% t "Предыдущий месяц" %}">‹</a><b>{{ month_name }} {{ r.year }}</b>{% if next_url %}<a class="ar" href="{{ next_url }}" aria-label="{% t "Следующий месяц" %}">›</a>{% else %}<span class="ar">›</span>{% endif %}<button class="btn" onclick="window.print()">{% t "Печать" %}</button></div></div>
+{% if r.partial %}<p class="note" style="margin:-6px 0 12px">{% t "Месяц ещё идёт: данные на" %} {{ r.upto|date:"d.m.Y" }}.</p>{% endif %}
+
+<div class="bz-hero">
+<div class="bz-loss"><span>{% t "Потери месяца из-за кадровых причин" %}</span><b>{{ r.total|money }} <small>{% t "сум" %}</small></b>
+<em>{% if loss_text %}{{ loss_text }}{% elif not r.total %}{% t "Потерь по введённым данным нет" %}{% else %}{% t "Введите выручку месяца, чтобы увидеть долю потерь" %}{% endif %}</em>
+{% if delta %}<span class="dlt">{% if delta > 0 %}▲ +{{ delta_abs|money }}{% else %}▼ −{{ delta_abs|money }}{% endif %} {% t "к прошлому месяцу" %}</span>{% endif %}</div>
+<div class="bz-eff"><span>{% t "Ожидаемый эффект плана действий" %}</span>{% if r.effect %}<b>+{{ r.effect|money }} {% t "сум" %}</b><em>{% t "в месяц" %} · {% t "за год" %} +{{ r.effect_year|money }}</em>{% else %}<b style="color:var(--mut)">—</b><em>{% t "План действий ещё не заполнен" %}</em>{% endif %}</div>
+</div>
+
+<div class="grid g4">
+<div class="kpi"><span>{% t "Штат: факт / план" %}</span><b>{{ r.end_n }} / {{ r.plan_units }}</b><em>{% if r.gap > 0 %}{% t "не хватает" %} {{ r.gap }}{% elif r.gap < 0 %}{% t "сверх штата" %} {{ r.gap|cut:"-" }}{% else %}{% t "штат укомплектован" %}{% endif %}</em></div>
+<div class="kpi"><span>{% t "Текучесть за месяц" %}</span><b>{% if r.turnover != None %}{{ r.turnover }}%{% else %}—{% endif %}</b><em>{% t "ушло" %} {{ r.leavers|length }} · {% t "принято" %} {{ r.hires|length }}</em></div>
+<div class="kpi"><span>{% t "Расходы на персонал в выручке" %}</span><b>{% if r.payroll_share != None %}{{ r.payroll_share }}%{% else %}—{% endif %}</b><em>{% if r.payroll %}{{ r.payroll|money }} {% t "сум" %}{% else %}{% t "нет окладов" %}{% endif %}</em></div>
+<div class="kpi"><span>{% t "Выручка на одного сотрудника" %}</span><b>{% if r.rev_per_emp %}{{ r.rev_per_emp|money }}{% else %}—{% endif %}</b><em>{% if r.revenue %}{% t "выручка" %} {{ r.revenue|money }}{% else %}{% t "выручка не введена" %}{% endif %}</em></div>
+</div>
+
+<div class="bz-two">
+<div class="bz-card"><h2>{% t "Где теряются деньги" %}</h2>
+{% for x in r.losses %}<div class="bz-row"><div class="hd"><b>{{ x.title }}</b><i>{% if x.sum != None %}{{ x.sum|money }}{% else %}—{% endif %}</i></div>
+<div class="bz-bar"><u style="width:{{ x.bar }}%"></u></div>
+{% if x.need %}<span class="need">{{ x.need }}</span>{% elif x.how %}<small>{{ x.how }}{% if x.share %} · {{ x.share }}% {% t "всех потерь" %}{% endif %}</small>{% elif x.sum %}<small>{{ x.share }}% {% t "всех потерь" %}</small>{% else %}<small>{% t "В этом месяце нет" %}</small>{% endif %}</div>{% endfor %}
+<p class="note">{% t "Замена одного сотрудника = подбор + дни наставника + недоработка новичка в первый месяц + оформление ухода. Допущения меняются в «Данных месяца»." %}</p></div>
+<div class="bz-card"><h2>{% t "Движение людей" %}</h2>
+<div class="bz-mv"><div class="ok"><b>{{ r.hires|length }}</b><span>{% t "принято" %}</span></div><div class="bad"><b>{{ r.leavers|length }}</b><span>{% t "ушло" %}</span></div><div class="{% if r.early %}bad{% endif %}"><b>{{ r.early|length }}</b><span>{% t "ушли до 90 дней" %}</span></div></div>
+<div class="bz-li"><span>{% t "На начало месяца" %}</span><b>{{ r.start_n }}</b></div>
+<div class="bz-li"><span>{% t "На конец месяца" %}</span><b>{{ r.end_n }}</b></div>
+<div class="bz-li"><span>{% t "Средний оклад" %}</span><b>{% if r.avg_pay %}{{ r.avg_pay|money }}{% else %}—{% endif %}</b></div>
+<div class="bz-li"><span>{% t "Рабочее место в месяц" %}</span><b>{% if r.place_month %}{{ r.place_month|money }}{% else %}—{% endif %}</b></div>
+{% if r.vac_rows %}<p class="bz-fh">{% t "Дольше всего пустовали" %}</p>{% for v in r.vac_rows %}<div class="bz-li"><span>{{ v.unit.position }} · {{ v.unit.branch }}</span><b>{{ v.days }} {% t "дн." %}</b></div>{% endfor %}{% endif %}
+{% if r.other_cur %}<p class="note">{% t "Оклады в валюте в расчёт не включены:" %} {{ r.other_cur }}</p>{% endif %}</div>
+</div>
+
+<div class="bz-two">
+<div class="bz-card"><h2>{% t "Что это значит" %}</h2>{% if insights %}<ul class="bz-ins">{% for i in insights %}<li>{{ i }}</li>{% endfor %}</ul>{% else %}<p class="bz-empty">{% t "В этом месяце тревожных сигналов нет." %}</p>{% endif %}</div>
+<div class="bz-card"><h2>{% t "Потери за 6 месяцев" %}</h2><div class="bz-tr">{% for x in trend %}<div class="{% if forloop.last %}cur{% endif %}"><i>{{ x.short }}</i><u style="height:{{ x.h }}%"></u><span>{{ x.name }}</span></div>{% endfor %}</div>
+<p class="note">{% t "Над столбцом — потери месяца в миллионах сум." %}</p></div>
+</div>
+
+<div class="bz-card" style="margin-bottom:16px"><h2>{% t "План действий" %}</h2>
+{% if r.plan %}<div class="tw"><table class="bz-plan"><thead><tr><th>{% t "Что делаем" %}</th><th>{% t "Когда" %}</th><th class="r">{% t "Эффект в месяц, сум" %}</th></tr></thead><tbody>{% for p in r.plan %}<tr><td>{{ p.what }}</td><td>{{ p.when }}</td><td class="r">{% if p.effect %}+{{ p.effect|money }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td colspan="2">{% t "Итого в месяц" %}</td><td class="r">+{{ r.effect|money }}</td></tr></tfoot></table></div>{% else %}<p class="bz-empty">{% t "Запишите 2–4 действия: что делаем, когда и какой эффект ждём. Руководитель увидит не только проблему, но и решение." %}</p>{% endif %}</div>
+
+{% if can_edit %}<details class="bz-card bz-form" id="data"{% if not r.revenue %} open{% endif %}><summary>{% t "Данные месяца" %}</summary>
+<form method="post" action="{{ here }}">{% csrf_token %}
+<div class="bz-fg">
+<label>{% t "Выручка за месяц, сум" %}<input type="text" inputmode="numeric" name="revenue" class="bz-n" value="{{ r.bm.revenue|default_if_none:"" }}"></label>
+<label>{% t "Маржа, %" %}<input type="text" inputmode="numeric" name="margin_pct" value="{{ r.bm.margin_pct|default_if_none:"" }}"></label>
+<label>{% t "Не отработано оплаченных дней" %}<input type="text" inputmode="numeric" name="unworked_days" value="{{ r.bm.unworked_days|default:"" }}"></label>
+<label>{% t "Переработки и штрафы, сум" %}<input type="text" inputmode="numeric" name="overtime_cost" class="bz-n" value="{{ r.bm.overtime_cost|default:"" }}"></label>
+</div>
+<p class="bz-fh">{% t "План действий" %}</p>
+{% for p in rows %}<div class="bz-pr"><input type="text" name="what" maxlength="200" placeholder="{% t "Что делаем" %}" value="{{ p.what }}"><input type="text" name="when" maxlength="60" placeholder="{% t "Когда" %}" value="{{ p.when }}"><input type="text" inputmode="numeric" name="effect" class="bz-n" placeholder="{% t "Эффект в месяц, сум" %}" value="{{ p.effect|default:"" }}"></div>{% endfor %}
+<p class="bz-fh">{% t "Допущения расчёта (меняются редко)" %}</p>
+<div class="bz-fg">
+<label>{% t "Расходы сверх оклада, %" %}<input type="text" inputmode="numeric" name="oncost_pct" value="{{ r.s.oncost_pct }}"></label>
+<label>{% t "Рабочих дней в месяце" %}<input type="text" inputmode="numeric" name="work_days" value="{{ r.s.work_days }}"></label>
+<label>{% t "Подбор одного сотрудника, сум" %}<input type="text" inputmode="numeric" name="hire_cost" class="bz-n" value="{{ r.s.hire_cost|default:"" }}"></label>
+<label>{% t "Дней наставника на новичка" %}<input type="text" inputmode="numeric" name="mentor_days" value="{{ r.s.mentor_days }}"></label>
+<label>{% t "Недоработка новичка в 1-й месяц, %" %}<input type="text" inputmode="numeric" name="ramp_pct" value="{{ r.s.ramp_pct }}"></label>
+<label>{% t "Оформление ухода, сум" %}<input type="text" inputmode="numeric" name="offboard_cost" class="bz-n" value="{{ r.s.offboard_cost|default:"" }}"></label>
+</div>
+<button class="btn p">{% t "Сохранить" %}</button>
+<p class="note">{% t "Приёмы, увольнения, штат и оклады программа берёт сама из кадровых документов. Здесь вводится только то, чего в кадровом учёте нет." %}</p>
+</form></details>
+<script>document.querySelectorAll('.bz-n').forEach(function(i){var f=function(){var d=i.value.replace(/\D/g,'');i.value=d.replace(/\B(?=(\d{3})+(?!\d))/g,' ')};i.addEventListener('input',f);f()});</script>{% endif %}
+{% endblock %}
