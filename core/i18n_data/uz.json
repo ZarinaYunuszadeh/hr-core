@@ -850,7 +850,7 @@
 "Этот тип файла не принимается. Загрузите PDF, JPG, PNG, DOCX или XLSX.": "Bu turdagi fayl qabul qilinmaydi. PDF, JPG, PNG, DOCX yoki XLSX yuklang.",
 "Эффект в месяц, сум": "Oylik samara, so‘m",
 "Эффективность по филиалам": "Filial kesimida samaradorlik",
-"Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум окладов консультантов.": "Samaradorlik faqat sotuvchi-konsultantlar bo‘yicha hisoblanadi (kassir, supervayzer va boshqalar kirmaydi). «1 ga» — filialdagi bitta konsultantga o‘rtacha, har bir xodim bo‘yicha emas. «Tushum / 1 so‘m konsultant maoshi» — konsultant maoshining har bir so‘mi qancha savdo keltirgani.",
+"Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум реальной оплаты консультантов (оклад + 1% бонус от продаж); допущений нет.": "Samaradorlik faqat sotuvchi-konsultantlar bo‘yicha hisoblanadi (kassir, supervayzer va boshqalar kirmaydi). «1 ga» — filialdagi bitta konsultantga o‘rtacha, har bir xodim bo‘yicha emas. «Tushum / 1 so‘m konsultant maoshi» — konsultantning real maoshining (fiksa + savdodan 1% bonus) har bir so‘mi qancha savdo keltirgani; taxmin yo‘q.",
 "Юрист": "Yurist",
 "Янв": "Yan",
 "Январь": "Yanvar",

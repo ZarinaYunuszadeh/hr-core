@@ -850,7 +850,7 @@
 "Этот тип файла не принимается. Загрузите PDF, JPG, PNG, DOCX или XLSX.": "This file type is not accepted. Upload a PDF, JPG, PNG, DOCX or XLSX.",
 "Эффект в месяц, сум": "Monthly effect, UZS",
 "Эффективность по филиалам": "Effectiveness by branch",
-"Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум окладов консультантов.": "Effectiveness counts only sales consultants (cashiers, supervisors and others are excluded). «Per 1» is the average per one branch consultant, not per each employee. «Revenue / 1 sum of consultant payroll» is how much sales each sum of consultant salary brought.",
+"Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум реальной оплаты консультантов (оклад + 1% бонус от продаж); допущений нет.": "Effectiveness counts only sales consultants (cashiers, supervisors and others are excluded). «Per 1» is the average per one branch consultant. «Revenue / 1 sum of consultant payroll» is how much sales each sum of consultants' real pay (salary + 1% bonus on sales) brought; no assumptions.",
 "Юрист": "Lawyer",
 "Янв": "Jan",
 "Январь": "January",

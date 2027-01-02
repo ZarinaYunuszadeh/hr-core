@@ -11,6 +11,7 @@ from .models import BizFilial, BizMonth, BizSettings, Branch, Employee, StaffUni
 
 EARLY_DAYS = 90  # ушёл раньше этого срока после приёма: ранняя текучесть
 KONS = ("Konsultant", "Sotuvchi")  # должности продавцов: по ним считаем эффективность «на одного консультанта»
+KONS_BONUS_PCT = 1.0  # консультант получает 1% от своих продаж как бонус (правило оплаты INDIGA) — реальная оплата = оклад + бонус
 
 
 def settings_of(company):
@@ -130,7 +131,6 @@ def filial_report(company, year, month, today=None):
     """
     first = date(year, month, 1)
     last = date(year, month, calendar.monthrange(year, month)[1])
-    s = settings_of(company)
     bfs = list(BizFilial.objects.filter(company=company, year=year, month=month).select_related("branch"))
     if not any(bf.revenue for bf in bfs):
         return None
@@ -164,8 +164,9 @@ def filial_report(company, year, month, today=None):
         # эффективность считаем только по продавцам (консультантам), без остального персонала
         konsers = [e for e in branch_staff(bf.branch_id) if e.unit.position and e.unit.position.name in KONS]
         kons = len(konsers)
-        pay = branch_payroll(konsers)
+        fiks = branch_payroll(konsers)  # сумма окладов (фикса) консультантов
         rev, pr, ch = bf.revenue, bf.profit, bf.checks
+        real_pay = (fiks + rev * KONS_BONUS_PCT / 100) if fiks else None  # реальная оплата = фикса + 1% бонус от продаж
         rows.append({
             "branch": bf.branch, "revenue": rev, "profit": pr, "checks": ch,
             "margin": round(pr / rev * 100, 1) if rev and pr else None,
@@ -174,17 +175,17 @@ def filial_report(company, year, month, today=None):
             "chek_per_kons": round(ch / kons) if ch and kons else None,
             "rev_per_kons": round(rev / kons) if rev and kons else None,
             "profit_per_kons": round(pr / kons) if pr and kons else None,
-            "workplace": round(pay * (1 + s.oncost_pct / 100)) if pay else None,
-            "rev_per_pay": round(rev / (pay * (1 + s.oncost_pct / 100)), 1) if rev and pay else None,
+            "pay": round(real_pay) if real_pay else None,
+            "rev_per_pay": round(rev / real_pay, 1) if rev and real_pay else None,
         })
         tot["revenue"] += rev or 0
         tot["profit"] += pr or 0
         tot["checks"] += ch or 0
         tot["kons"] += kons
-        tot["pay"] += pay
+        tot["pay"] += fiks
     if not rows:
         return None
-    workplace_all = tot["pay"] * (1 + s.oncost_pct / 100)
+    pay_all = tot["pay"] + tot["revenue"] * KONS_BONUS_PCT / 100
     summary = {
         "revenue": tot["revenue"], "profit": tot["profit"], "checks": tot["checks"], "kons": tot["kons"],
         "margin": round(tot["profit"] / tot["revenue"] * 100, 1) if tot["revenue"] and tot["profit"] else None,
@@ -192,8 +193,8 @@ def filial_report(company, year, month, today=None):
         "chek_per_kons": round(tot["checks"] / tot["kons"]) if tot["checks"] and tot["kons"] else None,
         "rev_per_kons": round(tot["revenue"] / tot["kons"]) if tot["revenue"] and tot["kons"] else None,
         "profit_per_kons": round(tot["profit"] / tot["kons"]) if tot["profit"] and tot["kons"] else None,
-        "workplace": round(workplace_all) if workplace_all else None,
-        "rev_per_pay": round(tot["revenue"] / workplace_all, 1) if tot["revenue"] and workplace_all else None,
+        "pay": round(pay_all) if pay_all else None,
+        "rev_per_pay": round(tot["revenue"] / pay_all, 1) if tot["revenue"] and pay_all else None,
     }
     return {"rows": rows, "summary": summary}
 

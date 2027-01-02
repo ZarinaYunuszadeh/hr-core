@@ -1318,7 +1318,8 @@ class BossPanel(TestCase):
         # оба продавца работали в декабре (второй уволен 20.12) — в числе за месяц они оба
         self.assertEqual((row["kons"], row["avg_check"], row["margin"]), (2, 100_000, 30.0))
         self.assertEqual((row["chek_per_kons"], row["rev_per_kons"], row["profit_per_kons"]), (500, 50_000_000, 15_000_000))
-        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 5_200_000, 1))  # оклады 2 консультантов, надбавка 0%
+        # реальная оплата = фикса 2×2,6 млн + 1% бонус от выручки (100 млн × 1% = 1 млн)
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / (5_200_000 + 1_000_000), 1))
         self.assertEqual((fr["summary"]["kons"], fr["summary"]["revenue"]), (2, 100_000_000))
 
     def test_filial_effectiveness_sellers_only(self):
@@ -1332,7 +1333,7 @@ class BossPanel(TestCase):
         fr = biz.filial_report(self.c, 2026, 12, today=date(2027, 1, 5))
         row = fr["rows"][0]
         self.assertEqual(row["kons"], 2)  # менеджер не попал в число продавцов (2 консультанта)
-        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 5_200_000, 1))  # оклад менеджера не в ФОТ консультантов
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / (5_200_000 + 1_000_000), 1))  # оклад менеджера не в ФОТ консультантов
         self.client.force_login(self.hr)
         self.assertContains(self.client.get(reverse("boss") + "?m=2026-12"), "100 000 000")
 
