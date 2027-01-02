@@ -928,5 +928,14 @@
 "Над столбцом — потери месяца в миллионах сум.": "Above each bar: monthly losses in millions of UZS.",
 "Расчёт неполный: не хватает данных, ниже отмечено каких": "Incomplete: some data is missing, see below which",
 "HR-аналитика": "HR analytics",
-"Кадровое делопроизводство": "HR records"
+"Кадровое делопроизводство": "HR records",
+"Оклады": "Salaries",
+"Оклад по штатному расписанию действует для всех на должности. Если у сотрудника другой оклад, впишите его здесь.": "The staffing-plan salary applies to everyone in the position. If an employee's salary differs, enter it here.",
+"Сотрудников": "Employees",
+"Оклад указан": "Salary entered",
+"Сумма окладов в месяц": "Total salaries per month",
+"По штатному расписанию": "Per staffing plan",
+"Личный оклад": "Personal salary",
+"Пустое поле = оклад по штатному расписанию. Каждое изменение записывается в журнал.": "Empty = staffing-plan salary. Every change is logged.",
+"Изменено окладов: %(n)s": "Salaries changed: %(n)s"
 }

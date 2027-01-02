@@ -928,5 +928,14 @@
 "Над столбцом — потери месяца в миллионах сум.": "Ustun ustida — oylik yo‘qotish, million so‘mda.",
 "Расчёт неполный: не хватает данных, ниже отмечено каких": "Hisob to‘liq emas: ma’lumot yetishmaydi, qaysilari pastda ko‘rsatilgan",
 "HR-аналитика": "HR analitika",
-"Кадровое делопроизводство": "Kadrlar ish yuritishi"
+"Кадровое делопроизводство": "Kadrlar ish yuritishi",
+"Оклады": "Maoshlar",
+"Оклад по штатному расписанию действует для всех на должности. Если у сотрудника другой оклад, впишите его здесь.": "Shtat jadvalidagi maosh shu lavozimdagi hamma uchun amal qiladi. Xodimning maoshi boshqacha bo‘lsa, shu yerga yozing.",
+"Сотрудников": "Xodimlar",
+"Оклад указан": "Maosh kiritilgan",
+"Сумма окладов в месяц": "Oylik maoshlar jami",
+"По штатному расписанию": "Shtat jadvali bo‘yicha",
+"Личный оклад": "Shaxsiy maosh",
+"Пустое поле = оклад по штатному расписанию. Каждое изменение записывается в журнал.": "Bo‘sh katak = shtat jadvalidagi maosh. Har bir o‘zgarish jurnalga yoziladi.",
+"Изменено окладов: %(n)s": "O‘zgartirilgan maoshlar: %(n)s"
 }

@@ -248,13 +248,14 @@ label.btn{position:relative;overflow:hidden}.oset .orow input.tfile,input.tfile{
 <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn">{% t "Выход" %}</button></form></div>
 <div class="wrap"><nav class="secs" aria-label="{% t "Разделы" %}">
 <a href="{% url 'home' %}" class="{% if n == 'home' %}on{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>{% t "Главное" %}</a>
-{% with hr='employees employee employee_edit hire move dismiss staff position position_edit structure unit_add unit_edit unit_delete documents document rotation dismiss_pick' %}
+{% with hr='employees employee employee_edit hire move dismiss staff position position_edit structure unit_add unit_edit unit_delete documents document rotation dismiss_pick salaries' %}
 <a href="{% url 'employees' %}" class="{% if n in hr %}on{% endif %}" aria-expanded="{% if n in hr %}true{% else %}false{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><path d="M17 5.500a3 3 0 0 1 0 5.500M19 15c1.500.8 2.300 2.300 2.600 4.500"/></svg>{% t "Кадровое делопроизводство" %}</a>
 {% if n in hr %}<div class="subs">
 <a href="{% url 'employees' %}" class="{% if n in 'employees employee employee_edit move dismiss' %}cur{% endif %}">{% t "Сотрудники" %}</a>
 {% if request.user.can_edit_hr %}<a href="{% url 'hire' %}" class="{% if n == 'hire' %}cur{% endif %}">{% t "Приём на работу" %}</a>{% endif %}
 <a href="{% url 'documents' %}" class="{% if n in 'documents document dismiss_pick rotation' %}cur{% endif %}">{% t "Кадровые документы" %}</a>
 <a href="{% url 'staff' %}" class="{% if n in 'staff position position_edit' %}cur{% endif %}">{% t "Штатное расписание" %}</a>
+{% if request.user.can_edit_hr %}<a href="{% url 'salaries' %}" class="{% if n == 'salaries' %}cur{% endif %}">{% t "Оклады" %}</a>{% endif %}
 <a href="{% url 'structure' %}" class="{% if n in 'structure unit_add unit_edit unit_delete' %}cur{% endif %}">{% t "Структура предприятия" %}</a>
 </div>{% endif %}{% endwith %}
 {% if request.user.can_edit_hr %}{% with rn='recruiting candidates candidate candidate_new candidate_edit candidate_accept' %}<a href="{% url 'recruiting' %}" class="{% if n in rn %}on{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.700-4.700"/></svg>{% t "Подбор персонала" %}</a>

@@ -1519,6 +1519,45 @@ def boss(request):
 
 
 @login_required
+def salaries(request):
+    """Оклады сотрудников одним списком: у кого оклад отличается от штатного, вписывается здесь."""
+    u = request.user
+    scope.require_hr(u)
+    company = scope.company_of(u)
+    emps = list(scope.employees_for(u).exclude(status=Employee.Status.DISMISSED).order_by("unit__branch__name", "unit__department__name", "last_name", "first_name"))
+    if request.method == "POST":
+        changed = 0
+        with transaction.atomic():
+            for e in emps:
+                raw = request.POST.get(f"s{e.pk}")
+                if raw is None:
+                    continue
+                val = _num(raw, 10 ** 11)
+                cur = request.POST.get(f"c{e.pk}", "UZS")
+                cur = cur if cur in ("UZS", "USD") else "UZS"
+                if val == e.salary and (val is None or cur == e.salary_cur):
+                    continue
+                old = e.salary_text or "—"
+                e.salary, e.salary_cur = val, cur if val is not None else "UZS"
+                e.save(update_fields=["salary", "salary_cur"])
+                AuditLog.objects.create(company=company, user=u, action="salary", target=e.full_name, details=f"{old} → {e.salary_text or '—'}")
+                changed += 1
+        messages.success(request, _("Изменено окладов: %(n)s") % {"n": changed})
+        return redirect("salaries")
+    groups, total, filled = [], 0, 0
+    for e in emps:
+        b = e.unit.branch.name if e.unit_id else "—"
+        if not groups or groups[-1]["name"] != b:
+            groups.append({"name": b, "rows": []})
+        e.pay = e.salary if e.salary is not None else (e.unit.salary if e.unit_id else None)
+        if e.pay and (e.salary is None or e.salary_cur == "UZS"):
+            total += e.pay
+        filled += 1 if e.pay else 0
+        groups[-1]["rows"].append(e)
+    return render(request, "core/salaries.html", {"groups": groups, "n": len(emps), "filled": filled, "total": total})
+
+
+@login_required
 def audit(request):
     scope.require_hr(request.user)
     return render(request, "core/audit.html", {"rows": AuditLog.objects.filter(company=scope.company_of(request.user)).select_related("user")[:200]})

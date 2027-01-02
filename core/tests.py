@@ -1307,3 +1307,33 @@ class BossPanel(TestCase):
         self.client.force_login(director)
         self.assertEqual(self.client.get(reverse("boss") + "?m=2026-12").status_code, 200)
         self.assertEqual(self.client.post(reverse("boss") + "?m=2026-12", {"revenue": "1"}).status_code, 403)
+
+
+class SalaryList(TestCase):
+    def setUp(self):
+        self.c, self.u, self.u2, self.hr = make_company("pay", units=2)
+        self.e = hire(self.c, self.u, self.hr)
+
+    def test_hr_sets_personal_salary_and_it_is_logged(self):
+        self.client.force_login(self.hr)
+        self.assertEqual(self.client.get(reverse("salaries")).status_code, 200)
+        self.client.post(reverse("salaries"), {f"s{self.e.pk}": "2 500 000", f"c{self.e.pk}": "UZS"})
+        self.e.refresh_from_db()
+        self.assertEqual(self.e.salary, 2_500_000)
+        self.assertEqual(AuditLog.objects.filter(company=self.c, action="salary").count(), 1)
+        self.client.post(reverse("salaries"), {f"s{self.e.pk}": "2 500 000", f"c{self.e.pk}": "UZS"})
+        self.assertEqual(AuditLog.objects.filter(company=self.c, action="salary").count(), 1)
+        self.client.post(reverse("salaries"), {f"s{self.e.pk}": "", f"c{self.e.pk}": "UZS"})
+        self.e.refresh_from_db()
+        self.assertIsNone(self.e.salary)
+
+    def test_only_hr_and_only_own_company(self):
+        c2, u2, _x, hr2 = make_company("pay2")
+        other = hire(c2, u2, hr2, "Boshqa")
+        self.client.force_login(self.hr)
+        self.client.post(reverse("salaries"), {f"s{other.pk}": "9 000 000"})
+        other.refresh_from_db()
+        self.assertIsNone(other.salary)
+        d = User.objects.create_user("pay_dir", password="x", company=self.c, role=User.Role.DIRECTOR)
+        self.client.force_login(d)
+        self.assertEqual(self.client.get(reverse("salaries")).status_code, 403)
