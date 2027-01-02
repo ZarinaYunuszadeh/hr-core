@@ -7,9 +7,10 @@
 import calendar
 from datetime import date
 
-from .models import BizMonth, BizSettings, Employee, StaffUnit
+from .models import BizFilial, BizMonth, BizSettings, Branch, Employee, StaffUnit
 
 EARLY_DAYS = 90  # ушёл раньше этого срока после приёма: ранняя текучесть
+KONS = ("Konsultant", "Sotuvchi")  # должности продавцов: по ним считаем эффективность «на одного консультанта»
 
 
 def settings_of(company):
@@ -113,6 +114,81 @@ def month_report(company, year, month, today=None):
         "plan": plan, "effect": effect, "effect_year": effect * 12,
         "loss_share": round(total / revenue * 100, 1) if revenue and total else None,
     }
+
+
+def sales_branches(company):
+    """Филиалы, где есть должность «Консультант» — т.е. торговые точки, по которым ведём продажи."""
+    ids = StaffUnit.objects.filter(company=company, position__name__in=KONS).values_list("branch_id", flat=True).distinct()
+    return list(Branch.objects.filter(company=company, pk__in=list(ids)).order_by("name"))
+
+
+def filial_report(company, year, month, today=None):
+    """Эффективность в разрезе филиалов: общие числа и средние на одного консультанта.
+
+    Продажи (выручка, прибыль, чеки) вводит HR раз в месяц из AZEER, по каждому филиалу.
+    Число консультантов и фонд оплаты программа берёт сама из кадрового учёта.
+    """
+    today = today or date.today()
+    last = date(year, month, calendar.monthrange(year, month)[1])
+    upto = min(last, today)
+    s = settings_of(company)
+    bfs = list(BizFilial.objects.filter(company=company, year=year, month=month).select_related("branch"))
+    if not any(bf.revenue for bf in bfs):
+        return None
+    emps = list(Employee.objects.filter(company=company, hired_on__isnull=False).select_related("unit__position", "unit__branch").defer("photo"))
+
+    def branch_staff(bid):
+        return [e for e in emps if e.unit_id and e.unit.branch_id == bid and _works(e, upto)]
+
+    def branch_payroll(staff):
+        pay = 0
+        for e in staff:
+            if e.salary is not None and e.salary_cur != "UZS":
+                continue
+            p = e.salary if e.salary is not None else (e.unit.salary if e.unit_id else None)
+            if p:
+                pay += p
+        return pay
+
+    rows, tot = [], {"revenue": 0, "profit": 0, "checks": 0, "kons": 0, "pay": 0}
+    for bf in sorted(bfs, key=lambda b: b.branch.name):
+        if not bf.revenue:
+            continue
+        # эффективность считаем только по продавцам (консультантам), без остального персонала
+        konsers = [e for e in branch_staff(bf.branch_id) if e.unit.position and e.unit.position.name in KONS]
+        kons = len(konsers)
+        pay = branch_payroll(konsers)
+        rev, pr, ch = bf.revenue, bf.profit, bf.checks
+        rows.append({
+            "branch": bf.branch, "revenue": rev, "profit": pr, "checks": ch,
+            "margin": round(pr / rev * 100, 1) if rev and pr else None,
+            "avg_check": round(rev / ch) if rev and ch else None,
+            "kons": kons,
+            "chek_per_kons": round(ch / kons) if ch and kons else None,
+            "rev_per_kons": round(rev / kons) if rev and kons else None,
+            "profit_per_kons": round(pr / kons) if pr and kons else None,
+            "workplace": round(pay * (1 + s.oncost_pct / 100)) if pay else None,
+            "rev_per_pay": round(rev / (pay * (1 + s.oncost_pct / 100)), 1) if rev and pay else None,
+        })
+        tot["revenue"] += rev or 0
+        tot["profit"] += pr or 0
+        tot["checks"] += ch or 0
+        tot["kons"] += kons
+        tot["pay"] += pay
+    if not rows:
+        return None
+    workplace_all = tot["pay"] * (1 + s.oncost_pct / 100)
+    summary = {
+        "revenue": tot["revenue"], "profit": tot["profit"], "checks": tot["checks"], "kons": tot["kons"],
+        "margin": round(tot["profit"] / tot["revenue"] * 100, 1) if tot["revenue"] and tot["profit"] else None,
+        "avg_check": round(tot["revenue"] / tot["checks"]) if tot["revenue"] and tot["checks"] else None,
+        "chek_per_kons": round(tot["checks"] / tot["kons"]) if tot["checks"] and tot["kons"] else None,
+        "rev_per_kons": round(tot["revenue"] / tot["kons"]) if tot["revenue"] and tot["kons"] else None,
+        "profit_per_kons": round(tot["profit"] / tot["kons"]) if tot["profit"] and tot["kons"] else None,
+        "workplace": round(workplace_all) if workplace_all else None,
+        "rev_per_pay": round(tot["revenue"] / workplace_all, 1) if tot["revenue"] and workplace_all else None,
+    }
+    return {"rows": rows, "summary": summary}
 
 
 def shift(year, month, k):

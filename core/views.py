@@ -16,7 +16,7 @@ from .forms import DismissForm, EmployeeForm, FillForm, HireForm, MoveForm, Posi
 from .models import Candidate, CandidateEvent
 from .models import Attachment, AuditLog, Branch, Department, Employee, HRDocument, Position, StaffUnit, Template
 from .models import Company, GreetingLog, Holiday
-from .models import BizMonth, BizSettings
+from .models import BizFilial, BizMonth, BizSettings
 from . import biz
 
 # Разделы, которые ещё не реализованы: показываем честную заглушку с планом.
@@ -1489,6 +1489,13 @@ def boss(request):
         st.ramp_pct = _num(P.get("ramp_pct"), 100) or 0
         st.offboard_cost = _num(P.get("offboard_cost")) or 0
         st.save()
+        for b in biz.sales_branches(company):
+            rev = _num(P.get(f"frev_{b.pk}"))
+            bf, _c = BizFilial.objects.get_or_create(company=company, year=y, month=m, branch=b)
+            bf.revenue = rev
+            bf.profit = _num(P.get(f"fpro_{b.pk}"))
+            bf.checks = _num(P.get(f"fchk_{b.pk}"), 10 ** 7)
+            bf.save()
         AuditLog.objects.create(company=company, user=u, action="settings", target=_("HR-аналитика"), details=f"{m:02d}.{y}")
         messages.success(request, _("Данные месяца сохранены"))
         return redirect(here)
@@ -1509,12 +1516,15 @@ def boss(request):
         x["name"] = _(MONTHS[x["m"] - 1])
         x["short"] = f"{formats.number_format(x['total'] / 1e6, 1)} {_('млн')}" if x["total"] else ""
     rows = list(r["plan"]) + [{"what": "", "when": "", "effect": ""}] * max(0, 4 - len(r["plan"]))
+    fr = biz.filial_report(company, y, m, today)
+    fvals = {bf.branch_id: bf for bf in BizFilial.objects.filter(company=company, year=y, month=m)}
+    sbranches = [{"b": b, "bf": fvals.get(b.pk)} for b in biz.sales_branches(company)]
     return render(request, "core/boss.html", {
         "r": r, "prev": prev, "delta": delta, "delta_abs": abs(delta) if delta else 0, "month_name": _(BIZ_MONTHS[m - 1]), "here": here,
         "prev_url": f"{reverse('boss')}?m={py}-{pm:02d}", "next_url": f"{reverse('boss')}?m={ny}-{nm:02d}" if (ny, nm) <= (today.year, today.month) else "",
         "insights": [_(BIZ_INSIGHT[k]) % {a: loc(b) for a, b in v.items()} for k, v in biz.insights(r, prev)],
         "trend": tr, "loss_text": _("Это %(p)s%% от выручки месяца") % {"p": loc(r["loss_share"])} if r["loss_share"] else "",
-        "rows": rows, "can_edit": u.can_edit_hr,
+        "rows": rows, "can_edit": u.can_edit_hr, "fr": fr, "sbranches": sbranches,
     })
 
 

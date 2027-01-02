@@ -1308,6 +1308,34 @@ class BossPanel(TestCase):
         self.assertEqual(self.client.get(reverse("boss") + "?m=2026-12").status_code, 200)
         self.assertEqual(self.client.post(reverse("boss") + "?m=2026-12", {"revenue": "1"}).status_code, 403)
 
+    def test_filial_report_per_consultant(self):
+        from . import biz
+        from .models import BizFilial
+        BizFilial.objects.create(company=self.c, year=2026, month=12, branch=self.u.branch, revenue=100_000_000, profit=30_000_000, checks=1000)
+        fr = biz.filial_report(self.c, 2026, 12, today=date(2027, 1, 5))
+        self.assertEqual(len(fr["rows"]), 1)
+        row = fr["rows"][0]
+        # в филиале при приёме 2 продавца, но на конец месяца активен 1 (второй уволен 20.12)
+        self.assertEqual((row["kons"], row["avg_check"], row["margin"]), (1, 100_000, 30.0))
+        self.assertEqual((row["chek_per_kons"], row["rev_per_kons"], row["profit_per_kons"]), (1000, 100_000_000, 30_000_000))
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 2_600_000, 1))  # оклад 1 консультанта, надбавка 0%
+        self.assertEqual((fr["summary"]["kons"], fr["summary"]["revenue"]), (1, 100_000_000))
+
+    def test_filial_effectiveness_sellers_only(self):
+        """В эффективность входят только продавцы: менеджер филиала не считается и его оклад не в ФОТ."""
+        from . import biz
+        from .models import BizFilial, Position, StaffUnit
+        BizFilial.objects.create(company=self.c, year=2026, month=12, branch=self.u.branch, revenue=100_000_000, profit=30_000_000, checks=1000)
+        mpos = Position.objects.create(company=self.c, name="Menejer")
+        munit = StaffUnit.objects.create(company=self.c, branch=self.u.branch, department=self.u.department, position=mpos, units=1, salary=9_000_000)
+        hire(self.c, munit, self.hr, "Rahbarov")
+        fr = biz.filial_report(self.c, 2026, 12, today=date(2027, 1, 5))
+        row = fr["rows"][0]
+        self.assertEqual(row["kons"], 1)  # менеджер не попал в число продавцов
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 2_600_000, 1))  # оклад менеджера не в ФОТ консультантов
+        self.client.force_login(self.hr)
+        self.assertContains(self.client.get(reverse("boss") + "?m=2026-12"), "100 000 000")
+
 
 class SalaryList(TestCase):
     def setUp(self):

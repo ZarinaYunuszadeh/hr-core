@@ -498,3 +498,16 @@ class BizMonth(CompanyOwned):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["company", "year", "month"], name="uniq_bizmonth")]
+
+
+class BizFilial(CompanyOwned):
+    """Продажи филиала за месяц — для эффективности в разрезе филиалов (выручка, валовая прибыль, чеки)."""
+    year = models.PositiveSmallIntegerField()
+    month = models.PositiveSmallIntegerField()
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name="biz_months")
+    revenue = models.PositiveBigIntegerField(null=True, blank=True)  # чистая выручка (sof savdo)
+    profit = models.PositiveBigIntegerField(null=True, blank=True)   # валовая прибыль (foyda)
+    checks = models.PositiveIntegerField(null=True, blank=True)      # число чеков (покупок)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "year", "month", "branch"], name="uniq_bizfilial")]

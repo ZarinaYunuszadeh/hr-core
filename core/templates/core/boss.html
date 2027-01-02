@@ -38,6 +38,10 @@
 .bz-fh{font:600 13.5px Manrope,sans-serif;margin:16px 0 8px;color:var(--ink)}
 .bz-pr{display:grid;grid-template-columns:3fr 1.2fr 1.4fr;gap:10px;margin-bottom:8px}.bz-pr input{width:100%}
 .bz-empty{color:var(--mut);padding:6px 0}
+.bz-ft{width:100%;border-collapse:collapse;font-size:13px}
+.bz-ft th,.bz-ft td{padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.bz-ft th{color:var(--mut);font-weight:600;text-align:left}.bz-ft td.r,.bz-ft th.r{text-align:right}
+.bz-ft td.nm{font-weight:600}.bz-ft tfoot td{font-weight:700;border-top:2px solid var(--line);background:var(--foam)}
 @media(max-width:900px){.bz-hero,.bz-two{grid-template-columns:1fr}.bz-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.bz-loss b{font-size:34px}}
 @media print{.bz-form,.bz-nav a,.bz-nav span.ar,.bz-top .btn{display:none!important}.bz-loss{background:#0E9AA7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bz-card,.bz-eff{box-shadow:none;border:1px solid #ddd}}
 </style>
@@ -58,6 +62,14 @@
 <div class="kpi"><span>{% t "Расходы на персонал в выручке" %}</span><b>{% if r.payroll_share != None %}{{ r.payroll_share }}%{% else %}—{% endif %}</b><em>{% if r.payroll %}{{ r.payroll|money }} {% t "сум" %}{% else %}{% t "нет окладов" %}{% endif %}</em></div>
 <div class="kpi"><span>{% t "Выручка на одного сотрудника" %}</span><b>{% if r.rev_per_emp %}{{ r.rev_per_emp|money }}{% else %}—{% endif %}</b><em>{% if r.revenue %}{% t "выручка" %} {{ r.revenue|money }}{% else %}{% t "выручка не введена" %}{% endif %}</em></div>
 </div>
+
+{% if fr %}<div class="bz-card" style="margin-bottom:16px"><h2>{% t "Эффективность по филиалам" %}</h2>
+<div class="tw"><table class="bz-ft"><thead><tr>
+<th>{% t "Филиал" %}</th><th class="r">{% t "Выручка" %}</th><th class="r">{% t "Прибыль" %}</th><th class="r">{% t "Маржа" %}</th><th class="r">{% t "Чеки" %}</th><th class="r">{% t "Средний чек" %}</th><th class="r">{% t "Консульт." %}</th><th class="r">{% t "Чеков на 1" %}</th><th class="r">{% t "Выручка на 1" %}</th><th class="r">{% t "Прибыль на 1" %}</th><th class="r">{% t "Выручка / 1 сум ФОТ консультантов" %}</th></tr></thead>
+<tbody>{% for x in fr.rows %}<tr><td class="nm">{{ x.branch }}</td><td class="r">{{ x.revenue|money }}</td><td class="r">{% if x.profit %}{{ x.profit|money }}{% else %}—{% endif %}</td><td class="r">{% if x.margin != None %}{{ x.margin }}%{% else %}—{% endif %}</td><td class="r">{{ x.checks|money }}</td><td class="r">{% if x.avg_check %}{{ x.avg_check|money }}{% else %}—{% endif %}</td><td class="r">{{ x.kons }}</td><td class="r">{% if x.chek_per_kons %}{{ x.chek_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if x.rev_per_kons %}{{ x.rev_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if x.profit_per_kons %}{{ x.profit_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if x.rev_per_pay %}{{ x.rev_per_pay }}×{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td class="nm">{% t "Всего / в среднем" %}</td><td class="r">{{ fr.summary.revenue|money }}</td><td class="r">{% if fr.summary.profit %}{{ fr.summary.profit|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.margin != None %}{{ fr.summary.margin }}%{% else %}—{% endif %}</td><td class="r">{{ fr.summary.checks|money }}</td><td class="r">{% if fr.summary.avg_check %}{{ fr.summary.avg_check|money }}{% else %}—{% endif %}</td><td class="r">{{ fr.summary.kons }}</td><td class="r">{% if fr.summary.chek_per_kons %}{{ fr.summary.chek_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.rev_per_kons %}{{ fr.summary.rev_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.profit_per_kons %}{{ fr.summary.profit_per_kons|money }}{% else %}—{% endif %}</td><td class="r">{% if fr.summary.rev_per_pay %}{{ fr.summary.rev_per_pay }}×{% else %}—{% endif %}</td></tr></tfoot>
+</table></div>
+<p class="note">{% t "Эффективность считается только по продавцам-консультантам (кассиры, супервайзеры и остальные не входят). «На 1» — в среднем на одного консультанта филиала, не по каждому сотруднику. «Выручка / 1 сум ФОТ консультантов» — сколько продаж принёс каждый сум окладов консультантов." %}</p></div>{% endif %}
 
 <div class="bz-two">
 <div class="bz-card"><h2>{% t "Где теряются деньги" %}</h2>
@@ -93,6 +105,12 @@
 <label>{% t "Не отработано оплаченных дней" %}<input type="text" inputmode="numeric" name="unworked_days" value="{{ r.bm.unworked_days|default:"" }}"></label>
 <label>{% t "Переработки и штрафы, сум" %}<input type="text" inputmode="numeric" name="overtime_cost" class="bz-n" value="{{ r.bm.overtime_cost|default:"" }}"></label>
 </div>
+{% if sbranches %}<p class="bz-fh">{% t "Продажи по филиалам (из AZEER)" %}</p>
+{% for sb in sbranches %}<div class="bz-fg" style="margin-bottom:6px"><label style="grid-column:1/-1;font-weight:600;color:var(--ink)">{{ sb.b }}</label>
+<label>{% t "Выручка, сум" %}<input type="text" inputmode="numeric" name="frev_{{ sb.b.pk }}" class="bz-n" value="{{ sb.bf.revenue|default_if_none:"" }}"></label>
+<label>{% t "Прибыль, сум" %}<input type="text" inputmode="numeric" name="fpro_{{ sb.b.pk }}" class="bz-n" value="{{ sb.bf.profit|default_if_none:"" }}"></label>
+<label>{% t "Чеки" %}<input type="text" inputmode="numeric" name="fchk_{{ sb.b.pk }}" value="{{ sb.bf.checks|default_if_none:"" }}"></label>
+</div>{% endfor %}{% endif %}
 <p class="bz-fh">{% t "План действий" %}</p>
 {% for p in rows %}<div class="bz-pr"><input type="text" name="what" maxlength="200" placeholder="{% t "Что делаем" %}" value="{{ p.what }}"><input type="text" name="when" maxlength="60" placeholder="{% t "Когда" %}" value="{{ p.when }}"><input type="text" inputmode="numeric" name="effect" class="bz-n" placeholder="{% t "Эффект в месяц, сум" %}" value="{{ p.effect|default:"" }}"></div>{% endfor %}
 <p class="bz-fh">{% t "Допущения расчёта (меняются редко)" %}</p>
