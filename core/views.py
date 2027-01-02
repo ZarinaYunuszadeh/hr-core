@@ -1554,7 +1554,7 @@ def salaries(request):
             total += e.pay
         filled += 1 if e.pay else 0
         groups[-1]["rows"].append(e)
-    return render(request, "core/salaries.html", {"groups": groups, "n": len(emps), "filled": filled, "total": total})
+    return render(request, "core/salaries.html", {"groups": groups, "cnt": len(emps), "filled": filled, "total": total})
 
 
 @login_required

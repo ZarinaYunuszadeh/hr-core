@@ -1316,7 +1316,9 @@ class SalaryList(TestCase):
 
     def test_hr_sets_personal_salary_and_it_is_logged(self):
         self.client.force_login(self.hr)
-        self.assertEqual(self.client.get(reverse("salaries")).status_code, 200)
+        page = self.client.get(reverse("salaries"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "<b>0 / 1</b>")
         self.client.post(reverse("salaries"), {f"s{self.e.pk}": "2 500 000", f"c{self.e.pk}": "UZS"})
         self.e.refresh_from_db()
         self.assertEqual(self.e.salary, 2_500_000)
