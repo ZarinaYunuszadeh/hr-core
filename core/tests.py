@@ -1315,11 +1315,11 @@ class BossPanel(TestCase):
         fr = biz.filial_report(self.c, 2026, 12, today=date(2027, 1, 5))
         self.assertEqual(len(fr["rows"]), 1)
         row = fr["rows"][0]
-        # в филиале при приёме 2 продавца, но на конец месяца активен 1 (второй уволен 20.12)
-        self.assertEqual((row["kons"], row["avg_check"], row["margin"]), (1, 100_000, 30.0))
-        self.assertEqual((row["chek_per_kons"], row["rev_per_kons"], row["profit_per_kons"]), (1000, 100_000_000, 30_000_000))
-        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 2_600_000, 1))  # оклад 1 консультанта, надбавка 0%
-        self.assertEqual((fr["summary"]["kons"], fr["summary"]["revenue"]), (1, 100_000_000))
+        # оба продавца работали в декабре (второй уволен 20.12) — в числе за месяц они оба
+        self.assertEqual((row["kons"], row["avg_check"], row["margin"]), (2, 100_000, 30.0))
+        self.assertEqual((row["chek_per_kons"], row["rev_per_kons"], row["profit_per_kons"]), (500, 50_000_000, 15_000_000))
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 5_200_000, 1))  # оклады 2 консультантов, надбавка 0%
+        self.assertEqual((fr["summary"]["kons"], fr["summary"]["revenue"]), (2, 100_000_000))
 
     def test_filial_effectiveness_sellers_only(self):
         """В эффективность входят только продавцы: менеджер филиала не считается и его оклад не в ФОТ."""
@@ -1331,8 +1331,8 @@ class BossPanel(TestCase):
         hire(self.c, munit, self.hr, "Rahbarov")
         fr = biz.filial_report(self.c, 2026, 12, today=date(2027, 1, 5))
         row = fr["rows"][0]
-        self.assertEqual(row["kons"], 1)  # менеджер не попал в число продавцов
-        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 2_600_000, 1))  # оклад менеджера не в ФОТ консультантов
+        self.assertEqual(row["kons"], 2)  # менеджер не попал в число продавцов (2 консультанта)
+        self.assertEqual(row["rev_per_pay"], round(100_000_000 / 5_200_000, 1))  # оклад менеджера не в ФОТ консультантов
         self.client.force_login(self.hr)
         self.assertContains(self.client.get(reverse("boss") + "?m=2026-12"), "100 000 000")
 

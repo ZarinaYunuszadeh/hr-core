@@ -128,17 +128,24 @@ def filial_report(company, year, month, today=None):
     Продажи (выручка, прибыль, чеки) вводит HR раз в месяц из AZEER, по каждому филиалу.
     Число консультантов и фонд оплаты программа берёт сама из кадрового учёта.
     """
-    today = today or date.today()
+    first = date(year, month, 1)
     last = date(year, month, calendar.monthrange(year, month)[1])
-    upto = min(last, today)
     s = settings_of(company)
     bfs = list(BizFilial.objects.filter(company=company, year=year, month=month).select_related("branch"))
     if not any(bf.revenue for bf in bfs):
         return None
     emps = list(Employee.objects.filter(company=company, hired_on__isnull=False).select_related("unit__position", "unit__branch").defer("photo"))
 
+    def worked_in_month(e):
+        """Работал хотя бы один день месяца — включая тех, кто уволился в течение месяца."""
+        if not e.hired_on or e.hired_on > last:
+            return False
+        if e.status == Employee.Status.DISMISSED:
+            return bool(e.dismissed_on) and e.dismissed_on >= first
+        return True
+
     def branch_staff(bid):
-        return [e for e in emps if e.unit_id and e.unit.branch_id == bid and _works(e, upto)]
+        return [e for e in emps if e.unit_id and e.unit.branch_id == bid and worked_in_month(e)]
 
     def branch_payroll(staff):
         pay = 0
