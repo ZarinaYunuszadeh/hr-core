@@ -880,7 +880,6 @@
 "Октябрь": "Oktabr",
 "Оплаченные, но не отработанные дни": "Haq to‘langan, lekin ishlanmagan kunlar",
 "Оформление ухода, сум": "Ketishni rasmiylashtirish, so‘m",
-"Панель руководителя": "Rahbar paneli",
 "Переработки и штрафы": "Ortiqcha ish va jarimalar",
 "Переработки и штрафы, сум": "Ortiqcha ish va jarimalar, so‘m",
 "План действий": "Harakat rejasi",
@@ -927,5 +926,6 @@
 "Это %(p)s%% от выручки месяца": "Bu oylik tushumning %(p)s%% qismi",
 "млн": "mln",
 "Над столбцом — потери месяца в миллионах сум.": "Ustun ustida — oylik yo‘qotish, million so‘mda.",
-"Расчёт неполный: не хватает данных, ниже отмечено каких": "Hisob to‘liq emas: ma’lumot yetishmaydi, qaysilari pastda ko‘rsatilgan"
+"Расчёт неполный: не хватает данных, ниже отмечено каких": "Hisob to‘liq emas: ma’lumot yetishmaydi, qaysilari pastda ko‘rsatilgan",
+"HR-аналитика": "HR analitika"
 }

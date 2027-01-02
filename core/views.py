@@ -1489,7 +1489,7 @@ def boss(request):
         st.ramp_pct = _num(P.get("ramp_pct"), 100) or 0
         st.offboard_cost = _num(P.get("offboard_cost")) or 0
         st.save()
-        AuditLog.objects.create(company=company, user=u, action="settings", target=_("Панель руководителя"), details=f"{m:02d}.{y}")
+        AuditLog.objects.create(company=company, user=u, action="settings", target=_("HR-аналитика"), details=f"{m:02d}.{y}")
         messages.success(request, _("Данные месяца сохранены"))
         return redirect(here)
     r = biz.month_report(company, y, m, today)

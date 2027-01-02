@@ -880,7 +880,6 @@
 "Октябрь": "October",
 "Оплаченные, но не отработанные дни": "Paid but unworked days",
 "Оформление ухода, сум": "Exit paperwork, UZS",
-"Панель руководителя": "Executive panel",
 "Переработки и штрафы": "Overtime and fines",
 "Переработки и штрафы, сум": "Overtime and fines, UZS",
 "План действий": "Action plan",
@@ -927,5 +926,6 @@
 "Это %(p)s%% от выручки месяца": "That is %(p)s%% of monthly revenue",
 "млн": "M",
 "Над столбцом — потери месяца в миллионах сум.": "Above each bar: monthly losses in millions of UZS.",
-"Расчёт неполный: не хватает данных, ниже отмечено каких": "Incomplete: some data is missing, see below which"
+"Расчёт неполный: не хватает данных, ниже отмечено каких": "Incomplete: some data is missing, see below which",
+"HR-аналитика": "HR analytics"
 }

@@ -41,7 +41,7 @@
 @media(max-width:900px){.bz-hero,.bz-two{grid-template-columns:1fr}.bz-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.bz-loss b{font-size:34px}}
 @media print{.bz-form,.bz-nav a,.bz-nav span.ar,.bz-top .btn{display:none!important}.bz-loss{background:#0E9AA7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bz-card,.bz-eff{box-shadow:none;border:1px solid #ddd}}
 </style>
-<div class="bz-top"><div><h1>{% t "Панель руководителя" %}</h1><p>{% t "Сколько денег уходит из-за кадровых причин и что с этим делаем" %}</p></div>
+<div class="bz-top"><div><h1>{% t "HR-аналитика" %}</h1><p>{% t "Сколько денег уходит из-за кадровых причин и что с этим делаем" %}</p></div>
 <div class="bz-nav"><a class="ar" href="{{ prev_url }}" aria-label="{% t "Предыдущий месяц" %}">‹</a><b>{{ month_name }} {{ r.year }}</b>{% if next_url %}<a class="ar" href="{{ next_url }}" aria-label="{% t "Следующий месяц" %}">›</a>{% else %}<span class="ar">›</span>{% endif %}<button class="btn" onclick="window.print()">{% t "Печать" %}</button></div></div>
 {% if r.partial %}<p class="note" style="margin:-6px 0 12px">{% t "Месяц ещё идёт: данные на" %} {{ r.upto|date:"d.m.Y" }}.</p>{% endif %}
 
